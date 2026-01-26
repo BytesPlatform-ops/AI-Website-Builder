@@ -1,0 +1,974 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { v4 as uuidv4 } from 'uuid';
+
+import { AppError } from '@utils/error.utils';
+import { logger } from '@utils/logger.utils';
+
+export interface SiteGeneratorInput {
+  siteId: string;
+  businessName: string;
+  tagline: string;
+  about: string;
+  services: string[];
+  contactInfo: {
+    email: string;
+    phone?: string;
+    address?: string;
+    social?: Record<string, string>;
+  };
+  templateId: string;
+  logoFilePath?: string;
+  colors?: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+}
+
+export interface GeneratedSite {
+  siteId: string;
+  folderPath: string;
+  folderName: string;
+  files: string[];
+  timestamp: string;
+}
+
+interface Template {
+  id: string;
+  name: string;
+  htmlTemplate: string;
+  cssTemplate: string;
+  jsTemplate: string;
+}
+
+class SiteGeneratorService {
+  private outputBaseDir: string;
+  private templates: Map<string, Template>;
+
+  constructor() {
+    this.outputBaseDir = path.join(
+      process.cwd(),
+      process.env.UPLOAD_DIR || 'generated-sites',
+    );
+    this.templates = new Map();
+    this.registerTemplates();
+  }
+
+  /**
+   * Register available templates
+   */
+  private registerTemplates(): void {
+    this.templates.set('modern-business', this.createModernBusinessTemplate());
+    this.templates.set('minimal-portfolio', this.createMinimalPortfolioTemplate());
+    this.templates.set('startup-bold', this.createStartupBoldTemplate());
+  }
+
+  /**
+   * Generate a complete website
+   */
+  async generateSite(input: SiteGeneratorInput): Promise<GeneratedSite> {
+    const timestamp = new Date().toISOString();
+    const folderName = `${input.siteId}-${Date.now()}`;
+    const folderPath = path.join(this.outputBaseDir, folderName);
+
+    logger.info('Site generation started', {
+      siteId: input.siteId,
+      templateId: input.templateId,
+      folderName,
+    });
+
+    try {
+      // Validate template exists
+      const template = this.getTemplate(input.templateId);
+
+      // Create directory structure
+      await this.createDirectoryStructure(folderPath);
+
+      // Copy/process files
+      const files = await this.generateFiles(folderPath, input, template);
+
+      logger.info('Site generation completed', {
+        siteId: input.siteId,
+        folderPath,
+        fileCount: files.length,
+      });
+
+      return {
+        siteId: input.siteId,
+        folderPath,
+        folderName,
+        files,
+        timestamp,
+      };
+    } catch (error) {
+      logger.error('Site generation failed', error, { siteId: input.siteId });
+      throw error;
+    }
+  }
+
+  /**
+   * Get template by ID
+   */
+  private getTemplate(templateId: string): Template {
+    const template = this.templates.get(templateId);
+    if (!template) {
+      throw new AppError(
+        400,
+        `Template "${templateId}" not found. Available: ${Array.from(this.templates.keys()).join(', ')}`,
+      );
+    }
+    return template;
+  }
+
+  /**
+   * Create directory structure for generated site
+   */
+  private async createDirectoryStructure(folderPath: string): Promise<void> {
+    logger.debug('Creating directory structure', { folderPath });
+
+    const dirs = [
+      folderPath,
+      path.join(folderPath, 'assets'),
+      path.join(folderPath, 'assets', 'images'),
+      path.join(folderPath, 'assets', 'fonts'),
+      path.join(folderPath, 'css'),
+      path.join(folderPath, 'js'),
+    ];
+
+    for (const dir of dirs) {
+      await fs.mkdir(dir, { recursive: true });
+    }
+  }
+
+  /**
+   * Generate and write all files
+   */
+  private async generateFiles(
+    folderPath: string,
+    input: SiteGeneratorInput,
+    template: Template,
+  ): Promise<string[]> {
+    const files: string[] = [];
+
+    // Process HTML
+    const htmlContent = this.populateTemplate(template.htmlTemplate, input);
+    const htmlPath = path.join(folderPath, 'index.html');
+    await fs.writeFile(htmlPath, htmlContent, 'utf-8');
+    files.push('index.html');
+    logger.debug('Generated index.html', { size: htmlContent.length });
+
+    // Process CSS
+    const cssContent = this.populateStyles(template.cssTemplate, input);
+    const cssPath = path.join(folderPath, 'css', 'styles.css');
+    await fs.writeFile(cssPath, cssContent, 'utf-8');
+    files.push('css/styles.css');
+    logger.debug('Generated styles.css', { size: cssContent.length });
+
+    // Process JavaScript
+    const jsContent = this.populateScripts(template.jsTemplate, input);
+    const jsPath = path.join(folderPath, 'js', 'scripts.js');
+    await fs.writeFile(jsPath, jsContent, 'utf-8');
+    files.push('js/scripts.js');
+    logger.debug('Generated scripts.js', { size: jsContent.length });
+
+    // Copy logo if provided
+    if (input.logoFilePath) {
+      try {
+        const logoFileName = `logo${path.extname(input.logoFilePath)}`;
+        const logoDestPath = path.join(folderPath, 'assets', 'images', logoFileName);
+        await fs.copyFile(input.logoFilePath, logoDestPath);
+        files.push(`assets/images/${logoFileName}`);
+        logger.debug('Copied logo file', { logoFileName });
+      } catch (error) {
+        logger.warn('Failed to copy logo file', { logoPath: input.logoFilePath });
+        // Continue without logo rather than fail
+      }
+    }
+
+    // Create config.json for reference
+    const configPath = path.join(folderPath, 'config.json');
+    await fs.writeFile(
+      configPath,
+      JSON.stringify(
+        {
+          siteId: input.siteId,
+          businessName: input.businessName,
+          templateId: input.templateId,
+          colors: input.colors,
+          generatedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      ),
+      'utf-8',
+    );
+    files.push('config.json');
+
+    return files;
+  }
+
+  /**
+   * Populate HTML template with content
+   */
+  private populateTemplate(template: string, input: SiteGeneratorInput): string {
+    const servicesList = input.services
+      .map(
+        (service) => `
+      <div class="service-card">
+        <h3>${this.escapeHtml(service)}</h3>
+        <p>Professional ${this.escapeHtml(service)} services</p>
+      </div>
+    `,
+      )
+      .join('');
+
+    const contactLinks = this.generateContactLinks(input.contactInfo);
+
+    let html = template
+      .replace(/\{\{businessName\}\}/g, this.escapeHtml(input.businessName))
+      .replace(/\{\{tagline\}\}/g, this.escapeHtml(input.tagline))
+      .replace(/\{\{about\}\}/g, this.escapeHtml(input.about))
+      .replace(/\{\{services\}\}/g, servicesList)
+      .replace(/\{\{email\}\}/g, this.escapeHtml(input.contactInfo.email))
+      .replace(/\{\{phone\}\}/g, this.escapeHtml(input.contactInfo.phone || 'Contact for details'))
+      .replace(/\{\{contactLinks\}\}/g, contactLinks)
+      .replace(/\{\{year\}\}/g, String(new Date().getFullYear()));
+
+    return html;
+  }
+
+  /**
+   * Populate CSS with color theme
+   */
+  private populateStyles(template: string, input: SiteGeneratorInput): string {
+    const colors = input.colors || {
+      primary: '#3B82F6',
+      secondary: '#10B981',
+      accent: '#F59E0B',
+    };
+
+    return template
+      .replace(/\{\{primaryColor\}\}/g, colors.primary)
+      .replace(/\{\{secondaryColor\}\}/g, colors.secondary)
+      .replace(/\{\{accentColor\}\}/g, colors.accent)
+      .replace(/\{\{businessName\}\}/g, this.escapeHtml(input.businessName));
+  }
+
+  /**
+   * Populate JavaScript
+   */
+  private populateScripts(template: string, input: SiteGeneratorInput): string {
+    return template
+      .replace(/\{\{businessName\}\}/g, JSON.stringify(input.businessName))
+      .replace(/\{\{email\}\}/g, JSON.stringify(input.contactInfo.email));
+  }
+
+  /**
+   * Generate contact links from contact info
+   */
+  private generateContactLinks(contactInfo: SiteGeneratorInput['contactInfo']): string {
+    const links: string[] = [];
+
+    if (contactInfo.email) {
+      links.push(
+        `<a href="mailto:${this.escapeHtml(contactInfo.email)}" class="contact-link">Email</a>`,
+      );
+    }
+
+    if (contactInfo.social) {
+      if (contactInfo.social.facebook) {
+        links.push(
+          `<a href="${this.escapeHtml(contactInfo.social.facebook)}" target="_blank" rel="noopener noreferrer" class="contact-link">Facebook</a>`,
+        );
+      }
+      if (contactInfo.social.twitter) {
+        links.push(
+          `<a href="${this.escapeHtml(contactInfo.social.twitter)}" target="_blank" rel="noopener noreferrer" class="contact-link">Twitter</a>`,
+        );
+      }
+      if (contactInfo.social.linkedin) {
+        links.push(
+          `<a href="${this.escapeHtml(contactInfo.social.linkedin)}" target="_blank" rel="noopener noreferrer" class="contact-link">LinkedIn</a>`,
+        );
+      }
+    }
+
+    return links.join(' | ');
+  }
+
+  /**
+   * Escape HTML special characters
+   */
+  private escapeHtml(text: string): string {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  /**
+   * Modern Business Template
+   */
+  private createModernBusinessTemplate(): Template {
+    return {
+      id: 'modern-business',
+      name: 'Modern Business',
+      htmlTemplate: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{businessName}}</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="header">
+    <nav class="navbar">
+      <div class="container">
+        <div class="logo">{{businessName}}</div>
+        <ul class="nav-links">
+          <li><a href="#home">Home</a></li>
+          <li><a href="#services">Services</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="container">
+        <h1>{{tagline}}</h1>
+        <p class="tagline">Professional services for your business needs</p>
+      </div>
+    </section>
+
+    <section id="about" class="about">
+      <div class="container">
+        <h2>About Us</h2>
+        <p>{{about}}</p>
+      </div>
+    </section>
+
+    <section id="services" class="services">
+      <div class="container">
+        <h2>Our Services</h2>
+        <div class="services-grid">
+          {{services}}
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="contact">
+      <div class="container">
+        <h2>Get In Touch</h2>
+        <p>Email: <a href="mailto:{{email}}">{{email}}</a></p>
+        <p>Phone: {{phone}}</p>
+        <div class="social-links">
+          {{contactLinks}}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; {{year}} {{businessName}}. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="js/scripts.js"></script>
+</body>
+</html>`,
+      cssTemplate: `* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --primary: {{primaryColor}};
+  --secondary: {{secondaryColor}};
+  --accent: {{accentColor}};
+  --dark: #1a1a1a;
+  --light: #f5f5f5;
+  --border: #e0e0e0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.6;
+  color: var(--dark);
+  background-color: #fff;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.header {
+  background-color: var(--primary);
+  color: white;
+  padding: 20px 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.nav-links {
+  display: flex;
+  list-style: none;
+  gap: 30px;
+}
+
+.nav-links a {
+  color: white;
+  text-decoration: none;
+  transition: opacity 0.3s;
+}
+
+.nav-links a:hover {
+  opacity: 0.8;
+}
+
+.hero {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+  color: white;
+  padding: 100px 0;
+  text-align: center;
+}
+
+.hero h1 {
+  font-size: 48px;
+  margin-bottom: 20px;
+  font-weight: 700;
+}
+
+.tagline {
+  font-size: 20px;
+  opacity: 0.9;
+}
+
+.about {
+  padding: 80px 0;
+  background-color: var(--light);
+}
+
+.about h2 {
+  font-size: 36px;
+  margin-bottom: 30px;
+  color: var(--primary);
+}
+
+.about p {
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 600px;
+}
+
+.services {
+  padding: 80px 0;
+}
+
+.services h2 {
+  font-size: 36px;
+  margin-bottom: 50px;
+  text-align: center;
+  color: var(--primary);
+}
+
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 30px;
+}
+
+.service-card {
+  background-color: var(--light);
+  padding: 30px;
+  border-radius: 8px;
+  border-left: 4px solid var(--secondary);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.service-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+}
+
+.service-card h3 {
+  color: var(--primary);
+  margin-bottom: 15px;
+}
+
+.contact {
+  padding: 80px 0;
+  background: linear-gradient(135deg, var(--secondary) 0%, var(--accent) 100%);
+  color: white;
+  text-align: center;
+}
+
+.contact h2 {
+  font-size: 36px;
+  margin-bottom: 30px;
+}
+
+.contact a {
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.contact a:hover {
+  text-decoration: underline;
+}
+
+.social-links {
+  margin-top: 20px;
+}
+
+.contact-link {
+  display: inline-block;
+  margin: 0 15px;
+  padding: 10px 20px;
+  background-color: rgba(255,255,255,0.2);
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+.contact-link:hover {
+  background-color: rgba(255,255,255,0.3);
+}
+
+.footer {
+  background-color: var(--dark);
+  color: white;
+  padding: 30px 0;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .nav-links {
+    gap: 15px;
+    font-size: 14px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .services-grid {
+    grid-template-columns: 1fr;
+  }
+}`,
+      jsTemplate: `// {{businessName}} - Website Scripts
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Smooth scrolling for navigation links
+  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+      e.preventDefault();
+      const target = document.querySelector(this.getAttribute('href'));
+      if (target) {
+        target.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start'
+        });
+      }
+    });
+  });
+
+  // Add scroll effect to header
+  window.addEventListener('scroll', function() {
+    const header = document.querySelector('.header');
+    if (window.scrollY > 50) {
+      header.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+    } else {
+      header.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
+    }
+  });
+
+  console.log('Welcome to {{businessName}}');
+});
+`,
+    };
+  }
+
+  /**
+   * Minimal Portfolio Template
+   */
+  private createMinimalPortfolioTemplate(): Template {
+    return {
+      id: 'minimal-portfolio',
+      name: 'Minimal Portfolio',
+      htmlTemplate: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{businessName}}</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <nav class="navbar">
+    <h1>{{businessName}}</h1>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <h2>{{tagline}}</h2>
+      <p>{{about}}</p>
+    </section>
+
+    <section class="portfolio">
+      <h3>Services</h3>
+      <ul class="services-list">
+        {{servicesListHtml}}
+      </ul>
+    </section>
+
+    <footer class="footer">
+      <p>Contact: <a href="mailto:{{email}}">{{email}}</a></p>
+      <p>{{phone}}</p>
+      {{contactLinks}}
+    </footer>
+  </main>
+
+  <script src="js/scripts.js"></script>
+</body>
+</html>`,
+      cssTemplate: `* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Georgia', serif;
+  line-height: 1.8;
+  color: #333;
+  background-color: #fafafa;
+}
+
+.navbar {
+  padding: 40px 0;
+  text-align: center;
+  border-bottom: 1px solid #ddd;
+}
+
+.navbar h1 {
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: {{primaryColor}};
+}
+
+main {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 60px 20px;
+}
+
+.hero {
+  margin-bottom: 60px;
+}
+
+.hero h2 {
+  font-size: 36px;
+  margin-bottom: 20px;
+  color: {{primaryColor}};
+  font-weight: 400;
+}
+
+.portfolio h3 {
+  font-size: 24px;
+  margin-bottom: 30px;
+  color: {{primaryColor}};
+  font-weight: 400;
+}
+
+.services-list {
+  list-style: none;
+  border-top: 1px solid {{secondaryColor}};
+  border-bottom: 1px solid {{secondaryColor}};
+}
+
+.services-list li {
+  padding: 15px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.footer {
+  margin-top: 60px;
+  padding-top: 40px;
+  border-top: 1px solid #ddd;
+  text-align: center;
+  font-size: 14px;
+  color: #666;
+}
+
+.footer a {
+  color: {{primaryColor}};
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}`,
+      jsTemplate: `document.addEventListener('DOMContentLoaded', function() {
+  console.log('{{businessName}} portfolio loaded');
+});`,
+    };
+  }
+
+  /**
+   * Startup Bold Template
+   */
+  private createStartupBoldTemplate(): Template {
+    return {
+      id: 'startup-bold',
+      name: 'Startup Bold',
+      htmlTemplate: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{businessName}} - Innovating Tomorrow</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="navbar">
+    <h1>{{businessName}}</h1>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+
+  <section class="hero">
+    <h1>{{tagline}}</h1>
+    <p>{{about}}</p>
+    <button class="cta-button">Get Started</button>
+  </section>
+
+  <section id="features" class="features">
+    <h2>What We Offer</h2>
+    <div class="features-grid">
+      {{servicesCardsHtml}}
+    </div>
+  </section>
+
+  <section id="contact" class="contact-section">
+    <h2>Ready to work together?</h2>
+    <p><a href="mailto:{{email}}" class="contact-button">Contact Us</a></p>
+  </section>
+
+  <script src="js/scripts.js"></script>
+</body>
+</html>`,
+      cssTemplate: `* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #0a0a0a;
+  color: #fff;
+  overflow-x: hidden;
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 40px;
+  background-color: #000;
+  border-bottom: 2px solid {{primaryColor}};
+}
+
+.navbar h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: {{primaryColor}};
+}
+
+.navbar nav {
+  display: flex;
+  gap: 40px;
+}
+
+.navbar a {
+  color: #fff;
+  text-decoration: none;
+  transition: color 0.3s;
+}
+
+.navbar a:hover {
+  color: {{primaryColor}};
+}
+
+.hero {
+  padding: 120px 40px;
+  text-align: center;
+  background: linear-gradient(135deg, {{primaryColor}} 0%, {{secondaryColor}} 100%);
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hero h1 {
+  font-size: 56px;
+  margin-bottom: 20px;
+  font-weight: 700;
+}
+
+.hero p {
+  font-size: 20px;
+  margin-bottom: 40px;
+  opacity: 0.95;
+}
+
+.cta-button {
+  padding: 15px 40px;
+  font-size: 18px;
+  background-color: {{accentColor}};
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 700;
+  display: inline-block;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.cta-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.features {
+  padding: 80px 40px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.features h2 {
+  font-size: 42px;
+  margin-bottom: 60px;
+  text-align: center;
+  color: {{primaryColor}};
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 40px;
+}
+
+.feature-card {
+  background-color: #1a1a1a;
+  padding: 40px;
+  border: 2px solid {{secondaryColor}};
+  border-radius: 8px;
+  transition: border-color 0.3s, transform 0.3s;
+}
+
+.feature-card:hover {
+  border-color: {{primaryColor}};
+  transform: translateY(-5px);
+}
+
+.feature-card h3 {
+  color: {{accentColor}};
+  margin-bottom: 15px;
+}
+
+.contact-section {
+  background-color: #000;
+  padding: 80px 40px;
+  text-align: center;
+  border-top: 2px solid {{primaryColor}};
+}
+
+.contact-section h2 {
+  font-size: 42px;
+  margin-bottom: 30px;
+  color: {{primaryColor}};
+}
+
+.contact-button {
+  padding: 15px 40px;
+  font-size: 18px;
+  background-color: {{accentColor}};
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-block;
+  transition: transform 0.2s;
+}
+
+.contact-button:hover {
+  transform: scale(1.05);
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .hero {
+    padding: 60px 20px;
+  }
+
+  .hero h1 {
+    font-size: 36px;
+  }
+
+  .features-grid {
+    grid-template-columns: 1fr;
+  }
+}`,
+      jsTemplate: `document.addEventListener('DOMContentLoaded', function() {
+  const ctaButton = document.querySelector('.cta-button');
+  if (ctaButton) {
+    ctaButton.addEventListener('click', function() {
+      const contactSection = document.getElementById('contact');
+      if (contactSection) {
+        contactSection.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+  }
+
+  console.log('{{businessName}} - Making waves!');
+});`,
+    };
+  }
+}
+
+export const siteGeneratorService = new SiteGeneratorService();

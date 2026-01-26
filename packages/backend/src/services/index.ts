@@ -1,8 +1,17 @@
-// services/index.ts - Export all services
-export * from './user.service';
+/**
+ * Services Export
+ * Export all services for easy importing
+ */
+
 export * from './site.service';
-export * from './page.service';
+export * from './color.service';
 export * from './ai.service';
-export * from './upload.service';
-export * from './deployment.service';
-export * from './auth.service';
+export * from './site-generator.service';
+
+// TODO: Export additional services as they are created
+// export * from './user.service';
+// export * from './page.service';
+// export * from './ai.service';
+// export * from './upload.service';
+// export * from './deployment.service';
+// export * from './auth.service';

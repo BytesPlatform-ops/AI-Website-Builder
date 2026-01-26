@@ -4,6 +4,7 @@
  */
 
 import { Router } from 'express';
+import siteRoutes from './site.routes';
 
 const router = Router();
 
@@ -12,38 +13,42 @@ const router = Router();
  *
  * /api
  * ├── /auth              - Authentication & authorization
- * ├── /sites             - Site management (CRUD, deployment)
- * ├── /sites/:id/pages   - Page management
+ * ├── /site              - Site generation & management ✅
+ * ├── /site/:id/pages    - Page management
  * ├── /ai                - AI services (content, code generation)
  * ├── /uploads           - File uploads & asset management
  * └── /deployments       - Deployment history & management
  */
 
-// TODO: Import and register route modules as they are created
-// Example:
+// Register routes
+router.use('/site', siteRoutes);
+
+// TODO: Import and register additional route modules as they are created
 // import authRoutes from './auth.routes';
-// import siteRoutes from './site.routes';
 // import pageRoutes from './page.routes';
 // import aiRoutes from './ai.routes';
 // import uploadRoutes from './upload.routes';
 // import deploymentRoutes from './deployment.routes';
 
-// Register routes
 // router.use('/auth', authRoutes);
-// router.use('/sites', siteRoutes);
 // router.use('/pages', pageRoutes);
 // router.use('/ai', aiRoutes);
 // router.use('/uploads', uploadRoutes);
 // router.use('/deployments', deploymentRoutes);
 
 /**
- * Example placeholder routes (remove when real routes are implemented)
+ * API status endpoint
  */
 router.get('/status', (req, res) => {
   res.json({
     success: true,
     data: {
-      message: 'API is running and ready for modular routes',
+      message: 'API is running',
+      version: '1.0.0',
+      endpoints: {
+        site: '/api/site',
+        siteGenerate: 'POST /api/site/generate',
+      },
       timestamp: new Date().toISOString(),
     },
     timestamp: new Date().toISOString(),

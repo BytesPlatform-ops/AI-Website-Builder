@@ -28,13 +28,9 @@ export const corsMiddleware = cors(corsOptions);
 export function preflightHandler(req: any, res: any) {
   res.header('Access-Control-Allow-Origin', corsOptions.origin);
   res.header('Access-Control-Allow-Credentials', 'true');
-  res.header(
-    'Access-Control-Allow-Methods',
-    corsOptions.methods?.join(', '),
-  );
-  res.header(
-    'Access-Control-Allow-Headers',
-    corsOptions.allowedHeaders?.join(', '),
-  );
+  const methods = Array.isArray(corsOptions.methods) ? corsOptions.methods.join(', ') : corsOptions.methods;
+  const headers = Array.isArray(corsOptions.allowedHeaders) ? corsOptions.allowedHeaders.join(', ') : corsOptions.allowedHeaders;
+  res.header('Access-Control-Allow-Methods', methods);
+  res.header('Access-Control-Allow-Headers', headers);
   res.sendStatus(200);
 }

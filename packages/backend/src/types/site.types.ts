@@ -1,0 +1,102 @@
+/**
+ * Site Generation Types
+ * Type definitions for website generation API
+ */
+
+/**
+ * Request body for site generation
+ */
+export interface GenerateSiteRequest {
+  businessName: string;
+  tagline: string;
+  about: string;
+  services: string[];
+  contactInfo: ContactInfo;
+}
+
+/**
+ * Contact information structure
+ */
+export interface ContactInfo {
+  email: string;
+  phone?: string;
+  address?: string;
+  social?: {
+    facebook?: string;
+    twitter?: string;
+    instagram?: string;
+    linkedin?: string;
+  };
+}
+
+/**
+ * Logo file information
+ */
+export interface LogoFile {
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  path: string;
+  url?: string;
+}
+
+/**
+ * Generated site data (to be expanded)
+ */
+export interface GeneratedSiteData {
+  siteId: string;
+  businessName: string;
+  tagline: string;
+  about: string;
+  services: string[];
+  contactInfo: ContactInfo;
+  logo?: LogoFile;
+  theme?: {
+    primaryColor?: string;
+    secondaryColor?: string;
+    accentColor?: string;
+  };
+  status: 'draft' | 'generating' | 'ready' | 'deployed';
+  createdAt: string;
+  templateId?: string;
+  deploymentUrl?: string;
+}
+
+/**
+ * Response for site generation
+ */
+export interface GenerateSiteResponse {
+  success: boolean;
+  message: string;
+  data?: GeneratedSiteData;
+}
+
+/**
+ * AI Content Enhancement (placeholder for future)
+ */
+export interface AIEnhancementOptions {
+  enhanceTagline?: boolean;
+  enhanceAbout?: boolean;
+  generateServiceDescriptions?: boolean;
+  tone?: 'professional' | 'casual' | 'fun' | 'technical';
+}
+
+/**
+ * Color extraction result (placeholder for future)
+ */
+export interface ColorPalette {
+  dominant: string;
+  palette: string[];
+  vibrant?: string;
+  muted?: string;
+}
+
+/**
+ * Deployment options (placeholder for future)
+ */
+export interface DeploymentOptions {
+  provider: 'netlify' | 'vercel' | 'github-pages';
+  customDomain?: string;
+  autoPublish?: boolean;
+}
