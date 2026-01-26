@@ -1,0 +1,15 @@
+{
+  "name": "@website-builder/shared",
+  "version": "1.0.0",
+  "description": "Shared types and utilities for website builder",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "typescript": "^5.0.0"
+  }
+}

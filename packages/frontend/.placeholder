@@ -1,0 +1,37 @@
+// Frontend placeholder files
+
+// components/builder/index.ts
+export * from './canvas';
+export * from './component-palette';
+export * from './properties-panel';
+
+// components/ui/index.ts
+export * from './button';
+export * from './card';
+export * from './modal';
+export * from './form';
+export * from './input';
+
+// components/layout/index.ts
+export * from './header';
+export * from './sidebar';
+export * from './footer';
+
+// hooks/index.ts
+export * from './useEditor';
+export * from './useLayout';
+export * from './useApi';
+export * from './useUpload';
+
+// lib/api/index.ts
+export * from './client';
+export * from './endpoints';
+
+// lib/ai/index.ts
+export * from './content-generation';
+export * from './code-generation';
+
+// utils/index.ts
+export * from './validation';
+export * from './formatting';
+export * from './storage';
