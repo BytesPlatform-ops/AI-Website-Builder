@@ -76,6 +76,34 @@ export const logoUpload = multer({
 });
 
 /**
+ * Multer configuration for site generation with multiple images
+ * Handles: logo, heroImage, aboutImage, and up to 6 gallery images
+ */
+export const siteUpload = multer({
+  storage,
+  fileFilter: logoFileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB max per file
+    files: 10, // Max 10 files total (1 logo + 1 hero + 1 about + 6 gallery)
+  },
+});
+
+/**
+ * Field configuration for site generation uploads
+ */
+export const siteUploadFields = siteUpload.fields([
+  { name: 'logo', maxCount: 1 },
+  { name: 'heroImage', maxCount: 1 },
+  { name: 'aboutImage', maxCount: 1 },
+  { name: 'galleryImage0', maxCount: 1 },
+  { name: 'galleryImage1', maxCount: 1 },
+  { name: 'galleryImage2', maxCount: 1 },
+  { name: 'galleryImage3', maxCount: 1 },
+  { name: 'galleryImage4', maxCount: 1 },
+  { name: 'galleryImage5', maxCount: 1 },
+]);
+
+/**
  * Middleware to handle logo upload errors
  */
 export function handleUploadError(

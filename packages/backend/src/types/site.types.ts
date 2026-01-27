@@ -4,15 +4,27 @@
  */
 
 /**
- * Request body for site generation
+ * Social links structure
  */
-export interface GenerateSiteRequest {
-  businessName: string;
-  tagline: string;
-  about: string;
-  services: string[];
-  contactInfo: ContactInfo;
-  templateId?: string; // Optional: User can choose template
+export interface SocialLinks {
+  facebook?: string;
+  twitter?: string;
+  instagram?: string;
+  linkedin?: string;
+  youtube?: string;
+}
+
+/**
+ * Section visibility configuration
+ */
+export interface SectionVisibility {
+  hero?: boolean;
+  about?: boolean;
+  services?: boolean;
+  features?: boolean;
+  testimonials?: boolean;
+  faq?: boolean;
+  contact?: boolean;
 }
 
 /**
@@ -22,12 +34,27 @@ export interface ContactInfo {
   email: string;
   phone?: string;
   address?: string;
+  hours?: string;
   social?: {
     facebook?: string;
     twitter?: string;
     instagram?: string;
     linkedin?: string;
   };
+}
+
+/**
+ * Request body for site generation
+ */
+export interface GenerateSiteRequest {
+  businessName: string;
+  tagline: string;
+  about: string;
+  services: string[];
+  contactInfo: ContactInfo;
+  socialLinks?: SocialLinks;
+  sectionVisibility?: SectionVisibility;
+  templateId?: string; // Optional: User can choose template
 }
 
 /**

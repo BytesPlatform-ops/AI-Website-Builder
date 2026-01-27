@@ -25,6 +25,11 @@ export class SiteService {
   async generateSite(
     data: GenerateSiteRequest,
     logoFile?: Express.Multer.File,
+    sectionImages?: {
+      hero?: Express.Multer.File;
+      about?: Express.Multer.File;
+      gallery?: Express.Multer.File[];
+    },
   ): Promise<GeneratedSiteData> {
     const siteId = uuidv4();
 
@@ -99,6 +104,27 @@ export class SiteService {
 
       // ===== STEP 4: Generate static website =====
       logger.info('Step 4: Generating static website', { siteId });
+
+      // Prepare section image paths
+      const userImagePaths: {
+        hero?: string;
+        about?: string;
+        gallery?: string[];
+      } = {};
+
+      if (sectionImages?.hero) {
+        userImagePaths.hero = sectionImages.hero.path;
+        logger.debug('Using user-provided hero image', { path: userImagePaths.hero });
+      }
+      if (sectionImages?.about) {
+        userImagePaths.about = sectionImages.about.path;
+        logger.debug('Using user-provided about image', { path: userImagePaths.about });
+      }
+      if (sectionImages?.gallery && sectionImages.gallery.length > 0) {
+        userImagePaths.gallery = sectionImages.gallery.map((f) => f.path);
+        logger.debug('Using user-provided gallery images', { count: userImagePaths.gallery.length });
+      }
+
       const generatedSite = await siteGeneratorService.generateSite({
         siteId,
         businessName: enhancedData.businessName,
@@ -106,8 +132,11 @@ export class SiteService {
         about: enhancedData.about,
         services: enhancedData.services,
         contactInfo: enhancedData.contactInfo,
+        socialLinks: data.socialLinks,
+        sectionVisibility: data.sectionVisibility,
         templateId,
         logoFilePath: logo?.path,
+        userImagePaths: Object.keys(userImagePaths).length > 0 ? userImagePaths : undefined,
         colors: extractedColors
           ? {
               primary: extractedColors.primary,

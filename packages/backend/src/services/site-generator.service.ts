@@ -19,10 +19,32 @@ export interface SiteGeneratorInput {
     email: string;
     phone?: string;
     address?: string;
+    hours?: string;
     social?: Record<string, string>;
+  };
+  socialLinks?: {
+    facebook?: string;
+    twitter?: string;
+    instagram?: string;
+    linkedin?: string;
+    youtube?: string;
+  };
+  sectionVisibility?: {
+    hero?: boolean;
+    about?: boolean;
+    services?: boolean;
+    features?: boolean;
+    testimonials?: boolean;
+    faq?: boolean;
+    contact?: boolean;
   };
   templateId: string;
   logoFilePath?: string;
+  userImagePaths?: {
+    hero?: string;
+    about?: string;
+    gallery?: string[];
+  };
   colors?: {
     primary: string;
     secondary: string;
@@ -154,6 +176,7 @@ class SiteGeneratorService {
     }
 
     // Step 3: Generate AI content (in parallel with stock images)
+    // Only fetch stock images if user didn't provide their own
     const [aiContent, heroImage, testimonialImages] = await Promise.all([
       aiWebsiteContentService.generateWebsiteContent(
         {
@@ -166,15 +189,36 @@ class SiteGeneratorService {
         },
         analysis
       ),
-      stockImageService.getHeroImage(analysis.profile.industry),
+      // Skip stock hero image if user provided one
+      input.userImagePaths?.hero 
+        ? Promise.resolve(null) 
+        : stockImageService.getHeroImage(analysis.profile.industry),
       stockImageService.getTestimonialImages(analysis.profile.industry, 3),
     ]);
 
     logger.info('AI content and stock images generated', {
       hasAiContent: !!aiContent,
+      hasUserHeroImage: !!input.userImagePaths?.hero,
       heroImageUrl: heroImage?.url?.slice(0, 50),
       testimonialCount: testimonialImages.length,
     });
+
+    // Prepare user image URLs (will be copied to assets folder)
+    const userImageUrls: { hero?: string; about?: string; gallery?: string[] } = {};
+    if (input.userImagePaths?.hero) {
+      const heroExt = path.extname(input.userImagePaths.hero);
+      userImageUrls.hero = `assets/images/hero${heroExt}`;
+    }
+    if (input.userImagePaths?.about) {
+      const aboutExt = path.extname(input.userImagePaths.about);
+      userImageUrls.about = `assets/images/about${aboutExt}`;
+    }
+    if (input.userImagePaths?.gallery) {
+      userImageUrls.gallery = input.userImagePaths.gallery.map((imgPath, index) => {
+        const ext = path.extname(imgPath);
+        return `assets/images/gallery-${index + 1}${ext}`;
+      });
+    }
 
     // Step 4: Prepare section data with AI content and stock images
     const sectionData: SectionData = {
@@ -186,13 +230,24 @@ class SiteGeneratorService {
         email: input.contactInfo.email,
         phone: input.contactInfo.phone,
         address: input.contactInfo.address,
+        hours: input.contactInfo.hours,
       },
       logoUrl: input.logoFilePath ? `assets/images/logo${path.extname(input.logoFilePath)}` : undefined,
+      // User-uploaded images (takes priority over stock images)
+      userImages: {
+        hero: userImageUrls.hero,
+        about: userImageUrls.about,
+        gallery: userImageUrls.gallery,
+      },
+      // Social links
+      socialLinks: input.socialLinks,
+      // Section visibility toggles
+      sectionVisibility: input.sectionVisibility,
       // Enhanced with AI content
       aiContent,
-      // Enhanced with stock images
+      // Enhanced with stock images (used as fallback if no user images)
       stockImages: {
-        hero: heroImage,
+        hero: heroImage || undefined,
         testimonials: testimonialImages,
       },
     };
@@ -228,10 +283,57 @@ class SiteGeneratorService {
         await fs.copyFile(input.logoFilePath, logoDestPath);
         files.push(`assets/images/${logoFileName}`);
         logger.debug('Copied logo file', { logoFileName });
+        
+        // Also copy logo as favicon (simple approach - works for PNG/ICO)
+        const faviconPath = path.join(folderPath, 'favicon.ico');
+        await fs.copyFile(input.logoFilePath, faviconPath);
+        files.push('favicon.ico');
+        logger.debug('Created favicon from logo');
       } catch (error) {
         logger.warn('Failed to copy logo file', { error });
       }
     }
+
+    // Copy user-uploaded section images
+    if (input.userImagePaths) {
+      try {
+        // Hero image
+        if (input.userImagePaths.hero) {
+          const heroExt = path.extname(input.userImagePaths.hero);
+          const heroDestPath = path.join(folderPath, 'assets', 'images', `hero${heroExt}`);
+          await fs.copyFile(input.userImagePaths.hero, heroDestPath);
+          files.push(`assets/images/hero${heroExt}`);
+          logger.debug('Copied user hero image');
+        }
+
+        // About image
+        if (input.userImagePaths.about) {
+          const aboutExt = path.extname(input.userImagePaths.about);
+          const aboutDestPath = path.join(folderPath, 'assets', 'images', `about${aboutExt}`);
+          await fs.copyFile(input.userImagePaths.about, aboutDestPath);
+          files.push(`assets/images/about${aboutExt}`);
+          logger.debug('Copied user about image');
+        }
+
+        // Gallery images
+        if (input.userImagePaths.gallery) {
+          for (let i = 0; i < input.userImagePaths.gallery.length; i++) {
+            const galleryPath = input.userImagePaths.gallery[i];
+            const galleryExt = path.extname(galleryPath);
+            const galleryDestPath = path.join(folderPath, 'assets', 'images', `gallery-${i + 1}${galleryExt}`);
+            await fs.copyFile(galleryPath, galleryDestPath);
+            files.push(`assets/images/gallery-${i + 1}${galleryExt}`);
+          }
+          logger.debug('Copied user gallery images', { count: input.userImagePaths.gallery.length });
+        }
+      } catch (error) {
+        logger.warn('Failed to copy user images', { error });
+      }
+    }
+
+    // Generate SEO files
+    const seoFiles = await this.generateSEOFiles(folderPath, input, analysis);
+    files.push(...seoFiles);
 
     // Generate site metadata
     const metadataPath = path.join(folderPath, 'site-meta.json');
@@ -282,6 +384,154 @@ class SiteGeneratorService {
     for (const dir of dirs) {
       await fs.mkdir(dir, { recursive: true });
     }
+  }
+
+  /**
+   * Generate SEO files: sitemap.xml, robots.txt, and JSON-LD structured data
+   */
+  private async generateSEOFiles(
+    folderPath: string,
+    input: SiteGeneratorInput,
+    analysis: IndustryAnalysis,
+  ): Promise<string[]> {
+    const files: string[] = [];
+    const baseUrl = `https://${input.businessName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+
+    // Generate sitemap.xml
+    const sitemapContent = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${baseUrl}/</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/#about</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/#services</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/#contact</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+</urlset>`;
+
+    const sitemapPath = path.join(folderPath, 'sitemap.xml');
+    await fs.writeFile(sitemapPath, sitemapContent, 'utf-8');
+    files.push('sitemap.xml');
+    logger.debug('Generated sitemap.xml');
+
+    // Generate robots.txt
+    const robotsContent = `# robots.txt for ${input.businessName}
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: ${baseUrl}/sitemap.xml
+
+# Crawl-delay (optional, be polite to crawlers)
+Crawl-delay: 1`;
+
+    const robotsPath = path.join(folderPath, 'robots.txt');
+    await fs.writeFile(robotsPath, robotsContent, 'utf-8');
+    files.push('robots.txt');
+    logger.debug('Generated robots.txt');
+
+    // Generate JSON-LD structured data file
+    const schemaType = this.getSchemaType(analysis.profile.industry);
+    const jsonLdData = {
+      '@context': 'https://schema.org',
+      '@type': schemaType,
+      name: input.businessName,
+      description: input.about || input.tagline,
+      url: baseUrl,
+      ...(input.contactInfo.email && { email: `mailto:${input.contactInfo.email}` }),
+      ...(input.contactInfo.phone && { telephone: input.contactInfo.phone }),
+      ...(input.contactInfo.address && {
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: input.contactInfo.address,
+        },
+      }),
+      ...(input.contactInfo.hours && {
+        openingHours: input.contactInfo.hours,
+      }),
+      ...(input.services && input.services.length > 0 && {
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: 'Services',
+          itemListElement: input.services.map((service, index) => ({
+            '@type': 'Offer',
+            itemOffered: {
+              '@type': 'Service',
+              name: service,
+            },
+            position: index + 1,
+          })),
+        },
+      }),
+      ...(input.socialLinks && {
+        sameAs: Object.values(input.socialLinks).filter(Boolean),
+      }),
+    };
+
+    const jsonLdPath = path.join(folderPath, 'schema.json');
+    await fs.writeFile(jsonLdPath, JSON.stringify(jsonLdData, null, 2), 'utf-8');
+    files.push('schema.json');
+    logger.debug('Generated schema.json (JSON-LD)');
+
+    return files;
+  }
+
+  /**
+   * Map industry to Schema.org type
+   */
+  private getSchemaType(industry: string): string {
+    const industrySchemaMap: Record<string, string> = {
+      restaurant: 'Restaurant',
+      food_service: 'FoodEstablishment',
+      cafe: 'CafeOrCoffeeShop',
+      bakery: 'Bakery',
+      healthcare: 'MedicalBusiness',
+      medical: 'MedicalBusiness',
+      dental: 'Dentist',
+      fitness: 'HealthClub',
+      gym: 'ExerciseGym',
+      spa: 'DaySpa',
+      salon: 'BeautySalon',
+      legal: 'LegalService',
+      law: 'Attorney',
+      accounting: 'AccountingService',
+      finance: 'FinancialService',
+      real_estate: 'RealEstateAgent',
+      education: 'EducationalOrganization',
+      school: 'School',
+      technology: 'TechArticle',
+      tech: 'ProfessionalService',
+      automotive: 'AutoRepair',
+      retail: 'Store',
+      ecommerce: 'Store',
+      hotel: 'Hotel',
+      lodging: 'LodgingBusiness',
+      construction: 'GeneralContractor',
+      plumbing: 'Plumber',
+      electrical: 'Electrician',
+      photography: 'Photographer',
+      marketing: 'ProfessionalService',
+      consulting: 'ProfessionalService',
+    };
+
+    return industrySchemaMap[industry.toLowerCase()] || 'LocalBusiness';
   }
 
   /**

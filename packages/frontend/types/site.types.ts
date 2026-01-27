@@ -7,12 +7,31 @@ export interface ContactInfo {
   email: string;
   phone?: string;
   address?: string;
+  hours?: string;
   social?: {
     facebook?: string;
     twitter?: string;
     instagram?: string;
     linkedin?: string;
   };
+}
+
+export interface SocialLinks {
+  facebook?: string;
+  twitter?: string;
+  instagram?: string;
+  linkedin?: string;
+  youtube?: string;
+}
+
+export interface SectionVisibility {
+  hero?: boolean;
+  about?: boolean;
+  services?: boolean;
+  features?: boolean;
+  testimonials?: boolean;
+  faq?: boolean;
+  contact?: boolean;
 }
 
 export interface LogoFile {
@@ -36,6 +55,7 @@ export interface Site {
   about?: string;
   services: string[];
   contactInfo?: ContactInfo;
+  socialLinks?: SocialLinks;
   templateId: string;
   theme?: SiteTheme;
   folderPath?: string;
@@ -51,6 +71,8 @@ export interface GenerateSiteRequest {
   about: string;
   services: string[];
   contactInfo: ContactInfo;
+  socialLinks?: SocialLinks;
+  sectionVisibility?: SectionVisibility;
   templateId?: string;
 }
 

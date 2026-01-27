@@ -17,16 +17,21 @@ import { ValidationError } from '@utils/error.utils';
  */
 export async function generateSite(req: Request, res: Response): Promise<void> {
   try {
+    // Handle files from multer fields
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+    
     logger.info('Site generation request received', {
       requestId: req.id,
-      hasFile: !!req.file,
+      hasLogo: !!(files?.logo),
+      hasHeroImage: !!(files?.heroImage),
+      hasAboutImage: !!(files?.aboutImage),
     });
 
     // Validate request body
     const validatedData = validateGenerateSiteRequest(req.body);
 
     // Get uploaded logo file (optional)
-    const logoFile = req.file;
+    const logoFile = files?.logo?.[0];
 
     if (logoFile) {
       logger.debug('Logo file uploaded', {
@@ -36,8 +41,42 @@ export async function generateSite(req: Request, res: Response): Promise<void> {
       });
     }
 
-    // Generate site
-    const siteData = await siteService.generateSite(validatedData, logoFile);
+    // Collect section images
+    const sectionImages: {
+      hero?: Express.Multer.File;
+      about?: Express.Multer.File;
+      gallery?: Express.Multer.File[];
+    } = {};
+
+    if (files?.heroImage?.[0]) {
+      sectionImages.hero = files.heroImage[0];
+      logger.debug('Hero image uploaded', { filename: sectionImages.hero.filename });
+    }
+
+    if (files?.aboutImage?.[0]) {
+      sectionImages.about = files.aboutImage[0];
+      logger.debug('About image uploaded', { filename: sectionImages.about.filename });
+    }
+
+    // Collect gallery images
+    const galleryImages: Express.Multer.File[] = [];
+    for (let i = 0; i < 6; i++) {
+      const galleryFile = files?.[`galleryImage${i}`]?.[0];
+      if (galleryFile) {
+        galleryImages.push(galleryFile);
+      }
+    }
+    if (galleryImages.length > 0) {
+      sectionImages.gallery = galleryImages;
+      logger.debug('Gallery images uploaded', { count: galleryImages.length });
+    }
+
+    // Generate site with section images
+    const siteData = await siteService.generateSite(
+      validatedData,
+      logoFile,
+      Object.keys(sectionImages).length > 0 ? sectionImages : undefined
+    );
 
     // Prepare response
     const response: GenerateSiteResponse = {

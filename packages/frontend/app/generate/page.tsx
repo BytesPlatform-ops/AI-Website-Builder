@@ -21,7 +21,17 @@ import {
   Palette,
   Zap,
   Rocket,
-  Camera
+  Camera,
+  Clock,
+  Share2,
+  ChevronDown,
+  ChevronUp,
+  ImageIcon,
+  Plus,
+  Trash2,
+  LayoutGrid,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { generateSite, getSiteById } from '@/lib/api';
 import type { GenerateSiteRequest, Site } from '@/types/site.types';
@@ -64,10 +74,36 @@ function GeneratePageContent() {
     email: '',
     phone: '',
     address: '',
+    hours: '',
+    // Social links
+    facebook: '',
+    twitter: '',
+    instagram: '',
+    linkedin: '',
+    youtube: '',
   });
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [sectionImages, setSectionImages] = useState<{
+    hero?: File;
+    about?: File;
+    gallery?: File[];
+  }>({});
   const [dragActive, setDragActive] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showSectionImages, setShowSectionImages] = useState(false);
+  const [showSectionCustomization, setShowSectionCustomization] = useState(false);
+  
+  // Section visibility toggles
+  const [sectionVisibility, setSectionVisibility] = useState({
+    hero: true,
+    about: true,
+    services: true,
+    features: true,
+    testimonials: true,
+    faq: true,
+    contact: true,
+  });
 
   // Get template and edit params from URL query params
   useEffect(() => {
@@ -105,6 +141,12 @@ function GeneratePageContent() {
         email: site.contactInfo?.email || '',
         phone: site.contactInfo?.phone || '',
         address: site.contactInfo?.address || '',
+        hours: site.contactInfo?.hours || '',
+        facebook: site.socialLinks?.facebook || '',
+        twitter: site.socialLinks?.twitter || '',
+        instagram: site.socialLinks?.instagram || '',
+        linkedin: site.socialLinks?.linkedin || '',
+        youtube: site.socialLinks?.youtube || '',
       });
 
       if (site.templateId) {
@@ -134,6 +176,14 @@ function GeneratePageContent() {
         throw new Error('Please provide at least one service');
       }
 
+      // Build social links object (only include non-empty values)
+      const socialLinks: Record<string, string> = {};
+      if (formData.facebook) socialLinks.facebook = formData.facebook;
+      if (formData.twitter) socialLinks.twitter = formData.twitter;
+      if (formData.instagram) socialLinks.instagram = formData.instagram;
+      if (formData.linkedin) socialLinks.linkedin = formData.linkedin;
+      if (formData.youtube) socialLinks.youtube = formData.youtube;
+
       const requestData: GenerateSiteRequest = {
         businessName: formData.businessName,
         tagline: formData.tagline,
@@ -143,11 +193,26 @@ function GeneratePageContent() {
           email: formData.email,
           phone: formData.phone || undefined,
           address: formData.address || undefined,
+          hours: formData.hours || undefined,
         },
+        socialLinks: Object.keys(socialLinks).length > 0 ? socialLinks : undefined,
+        sectionVisibility,
         templateId: selectedTemplate || undefined,
       };
 
-      const response = await generateSite(requestData, logoFile || undefined);
+      // Prepare section images if any
+      const sectionImagesData = {
+        hero: sectionImages.hero,
+        about: sectionImages.about,
+        gallery: sectionImages.gallery,
+      };
+      const hasSectionImages = sectionImages.hero || sectionImages.about || (sectionImages.gallery && sectionImages.gallery.length > 0);
+
+      const response = await generateSite(
+        requestData, 
+        logoFile || undefined,
+        hasSectionImages ? sectionImagesData : undefined
+      );
       router.push(`/site/${response.data.siteId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate site');
@@ -401,6 +466,112 @@ function GeneratePageContent() {
                 />
               </motion.div>
 
+              {/* Business Hours */}
+              <motion.div variants={fadeInUp}>
+                <label htmlFor="hours" className="label flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-gray-400" />
+                  Business Hours
+                </label>
+                <input
+                  type="text"
+                  id="hours"
+                  value={formData.hours}
+                  onChange={(e) => setFormData({ ...formData, hours: e.target.value })}
+                  className="input"
+                  placeholder="Mon-Fri: 9AM-5PM"
+                />
+              </motion.div>
+
+              {/* Advanced Options Toggle */}
+              <motion.div variants={fadeInUp}>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors text-gray-600"
+                >
+                  <span className="flex items-center gap-2">
+                    <Share2 className="w-4 h-4" />
+                    Social Media Links
+                  </span>
+                  {showAdvanced ? (
+                    <ChevronUp className="w-5 h-5" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5" />
+                  )}
+                </button>
+              </motion.div>
+
+              {/* Social Links (Collapsible) */}
+              {showAdvanced && (
+                <motion.div 
+                  className="space-y-4 p-4 rounded-xl bg-gray-50 border border-gray-100"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                >
+                  <p className="text-sm text-gray-500 mb-4">
+                    Add your social media links to display them on your website footer.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="facebook" className="label text-sm">Facebook</label>
+                      <input
+                        type="url"
+                        id="facebook"
+                        value={formData.facebook}
+                        onChange={(e) => setFormData({ ...formData, facebook: e.target.value })}
+                        className="input"
+                        placeholder="https://facebook.com/yourpage"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="twitter" className="label text-sm">Twitter / X</label>
+                      <input
+                        type="url"
+                        id="twitter"
+                        value={formData.twitter}
+                        onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
+                        className="input"
+                        placeholder="https://twitter.com/yourhandle"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="instagram" className="label text-sm">Instagram</label>
+                      <input
+                        type="url"
+                        id="instagram"
+                        value={formData.instagram}
+                        onChange={(e) => setFormData({ ...formData, instagram: e.target.value })}
+                        className="input"
+                        placeholder="https://instagram.com/yourhandle"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="linkedin" className="label text-sm">LinkedIn</label>
+                      <input
+                        type="url"
+                        id="linkedin"
+                        value={formData.linkedin}
+                        onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
+                        className="input"
+                        placeholder="https://linkedin.com/company/yourcompany"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label htmlFor="youtube" className="label text-sm">YouTube</label>
+                      <input
+                        type="url"
+                        id="youtube"
+                        value={formData.youtube}
+                        onChange={(e) => setFormData({ ...formData, youtube: e.target.value })}
+                        className="input"
+                        placeholder="https://youtube.com/@yourchannel"
+                      />
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
               {/* Logo Upload */}
               <motion.div variants={fadeInUp}>
                 <label className="label flex items-center gap-2">
@@ -456,6 +627,241 @@ function GeneratePageContent() {
                   )}
                 </div>
               </motion.div>
+
+              {/* Section Images Toggle */}
+              <motion.div variants={fadeInUp}>
+                <button
+                  type="button"
+                  onClick={() => setShowSectionImages(!showSectionImages)}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors text-gray-600"
+                >
+                  <span className="flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4" />
+                    Custom Section Images
+                    <span className="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full">Optional</span>
+                  </span>
+                  {showSectionImages ? (
+                    <ChevronUp className="w-5 h-5" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5" />
+                  )}
+                </button>
+              </motion.div>
+
+              {/* Section Images (Collapsible) */}
+              {showSectionImages && (
+                <motion.div 
+                  className="space-y-4 p-4 rounded-xl bg-gray-50 border border-gray-100"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                >
+                  <p className="text-sm text-gray-500 mb-4">
+                    Upload your own images for different sections. If not provided, AI will select relevant stock images.
+                  </p>
+                  
+                  {/* Hero Image */}
+                  <div>
+                    <label className="label text-sm flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-primary-500"></span>
+                      Hero Section Image
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="file"
+                        id="heroImage"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) setSectionImages({ ...sectionImages, hero: file });
+                        }}
+                      />
+                      {sectionImages.hero ? (
+                        <div className="flex-1 flex items-center justify-between p-3 rounded-lg bg-white border border-gray-200">
+                          <div className="flex items-center gap-2">
+                            <ImageIcon className="w-4 h-4 text-green-500" />
+                            <span className="text-sm text-gray-700 truncate max-w-[200px]">{sectionImages.hero.name}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSectionImages({ ...sectionImages, hero: undefined })}
+                            className="p-1.5 rounded-md hover:bg-red-50 text-red-500"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById('heroImage')?.click()}
+                          className="flex-1 flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-all text-gray-500 text-sm"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Add Hero Image
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* About Image */}
+                  <div>
+                    <label className="label text-sm flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-secondary-500"></span>
+                      About Section Image
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="file"
+                        id="aboutImage"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) setSectionImages({ ...sectionImages, about: file });
+                        }}
+                      />
+                      {sectionImages.about ? (
+                        <div className="flex-1 flex items-center justify-between p-3 rounded-lg bg-white border border-gray-200">
+                          <div className="flex items-center gap-2">
+                            <ImageIcon className="w-4 h-4 text-green-500" />
+                            <span className="text-sm text-gray-700 truncate max-w-[200px]">{sectionImages.about.name}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSectionImages({ ...sectionImages, about: undefined })}
+                            className="p-1.5 rounded-md hover:bg-red-50 text-red-500"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById('aboutImage')?.click()}
+                          className="flex-1 flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-all text-gray-500 text-sm"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Add About Image
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Gallery Images */}
+                  <div>
+                    <label className="label text-sm flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-accent-500"></span>
+                      Gallery Images
+                      <span className="text-xs text-gray-400">(Up to 6)</span>
+                    </label>
+                    <input
+                      type="file"
+                      id="galleryImages"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []).slice(0, 6);
+                        if (files.length > 0) setSectionImages({ ...sectionImages, gallery: files });
+                      }}
+                    />
+                    {sectionImages.gallery && sectionImages.gallery.length > 0 ? (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-2">
+                          {sectionImages.gallery.map((file, index) => (
+                            <div key={index} className="flex items-center gap-1 px-2 py-1 rounded-md bg-white border border-gray-200 text-xs">
+                              <ImageIcon className="w-3 h-3 text-green-500" />
+                              <span className="truncate max-w-[100px]">{file.name}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSectionImages({ ...sectionImages, gallery: undefined })}
+                          className="text-sm text-red-500 hover:text-red-600"
+                        >
+                          Remove all
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById('galleryImages')?.click()}
+                        className="w-full flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-all text-gray-500 text-sm"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Add Gallery Images
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Section Customization Toggle */}
+              <motion.div variants={fadeInUp}>
+                <button
+                  type="button"
+                  onClick={() => setShowSectionCustomization(!showSectionCustomization)}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors text-gray-600"
+                >
+                  <span className="flex items-center gap-2">
+                    <LayoutGrid className="w-4 h-4" />
+                    Section Visibility
+                    <span className="text-xs bg-secondary-100 text-secondary-700 px-2 py-0.5 rounded-full">Optional</span>
+                  </span>
+                  {showSectionCustomization ? (
+                    <ChevronUp className="w-5 h-5" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5" />
+                  )}
+                </button>
+              </motion.div>
+
+              {/* Section Customization (Collapsible) */}
+              {showSectionCustomization && (
+                <motion.div 
+                  className="space-y-3 p-4 rounded-xl bg-gray-50 border border-gray-100"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                >
+                  <p className="text-sm text-gray-500 mb-4">
+                    Toggle sections on/off to customize your website layout.
+                  </p>
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    {Object.entries(sectionVisibility).map(([section, visible]) => (
+                      <button
+                        key={section}
+                        type="button"
+                        onClick={() => setSectionVisibility({ 
+                          ...sectionVisibility, 
+                          [section]: !visible 
+                        })}
+                        className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+                          visible 
+                            ? 'bg-white border-primary-200 text-gray-700' 
+                            : 'bg-gray-100 border-gray-200 text-gray-400'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-medium capitalize">
+                          {section}
+                        </span>
+                        {visible ? (
+                          <Eye className="w-4 h-4 text-primary-500" />
+                        ) : (
+                          <EyeOff className="w-4 h-4 text-gray-400" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  
+                  <p className="text-xs text-gray-400 mt-2">
+                    {Object.values(sectionVisibility).filter(Boolean).length} of {Object.keys(sectionVisibility).length} sections enabled
+                  </p>
+                </motion.div>
+              )}
 
               {/* Submit Button */}
               <motion.div variants={fadeInUp}>

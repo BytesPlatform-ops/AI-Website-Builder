@@ -221,6 +221,42 @@ export function validateGenerateSiteRequest(data: any): GenerateSiteRequest {
     }
   }
 
+  // Parse socialLinks if it comes as JSON string from multipart/form-data
+  let socialLinks = data.socialLinks;
+  if (typeof socialLinks === 'string') {
+    try {
+      socialLinks = JSON.parse(socialLinks);
+    } catch (e) {
+      throw new ValidationError('Social links must be a valid JSON object');
+    }
+  }
+
+  // Parse sectionVisibility if it comes as JSON string from multipart/form-data
+  let sectionVisibility = data.sectionVisibility;
+  if (typeof sectionVisibility === 'string') {
+    try {
+      sectionVisibility = JSON.parse(sectionVisibility);
+    } catch (e) {
+      throw new ValidationError('Section visibility must be a valid JSON object');
+    }
+  }
+
+  // Validate social links if provided
+  if (socialLinks && typeof socialLinks === 'object') {
+    const socialFields = ['facebook', 'twitter', 'instagram', 'linkedin', 'youtube'];
+    socialFields.forEach((field) => {
+      if (socialLinks[field]) {
+        if (typeof socialLinks[field] !== 'string') {
+          throw new ValidationError(`${field} must be a string`);
+        }
+
+        if (!VALIDATION_RULES.url.pattern.test(socialLinks[field])) {
+          throw new ValidationError(`${field} must be a valid URL`);
+        }
+      }
+    });
+  }
+
   // Now validate with parsed values
   validateBusinessName(data.businessName);
   validateTagline(data.tagline);
@@ -238,8 +274,25 @@ export function validateGenerateSiteRequest(data: any): GenerateSiteRequest {
       email: contactInfo.email.trim(),
       phone: contactInfo.phone?.trim(),
       address: contactInfo.address?.trim(),
+      hours: contactInfo.hours?.trim(),
       social: contactInfo.social,
     },
+    socialLinks: socialLinks ? {
+      facebook: socialLinks.facebook?.trim(),
+      twitter: socialLinks.twitter?.trim(),
+      instagram: socialLinks.instagram?.trim(),
+      linkedin: socialLinks.linkedin?.trim(),
+      youtube: socialLinks.youtube?.trim(),
+    } : undefined,
+    sectionVisibility: sectionVisibility ? {
+      hero: sectionVisibility.hero !== false,
+      about: sectionVisibility.about !== false,
+      services: sectionVisibility.services !== false,
+      features: sectionVisibility.features !== false,
+      testimonials: sectionVisibility.testimonials !== false,
+      faq: sectionVisibility.faq !== false,
+      contact: sectionVisibility.contact !== false,
+    } : undefined,
     templateId: data.templateId || 'modern-business',
   };
 }

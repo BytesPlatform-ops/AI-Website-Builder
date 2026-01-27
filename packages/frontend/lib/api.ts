@@ -51,6 +51,11 @@ api.interceptors.response.use(
 export async function generateSite(
   data: GenerateSiteRequest,
   logoFile?: File,
+  sectionImages?: {
+    hero?: File;
+    about?: File;
+    gallery?: File[];
+  },
 ): Promise<GenerateSiteResponse> {
   const formData = new FormData();
   formData.append('businessName', data.businessName);
@@ -63,8 +68,30 @@ export async function generateSite(
     formData.append('templateId', data.templateId);
   }
 
+  if (data.socialLinks) {
+    formData.append('socialLinks', JSON.stringify(data.socialLinks));
+  }
+
+  if (data.sectionVisibility) {
+    formData.append('sectionVisibility', JSON.stringify(data.sectionVisibility));
+  }
+
   if (logoFile) {
     formData.append('logo', logoFile);
+  }
+
+  // Add section images
+  if (sectionImages?.hero) {
+    formData.append('heroImage', sectionImages.hero);
+  }
+  if (sectionImages?.about) {
+    formData.append('aboutImage', sectionImages.about);
+  }
+  if (sectionImages?.gallery) {
+    sectionImages.gallery.forEach((file, index) => {
+      formData.append(`galleryImage${index}`, file);
+    });
+    formData.append('galleryImageCount', String(sectionImages.gallery.length));
   }
 
   const response = await api.post<GenerateSiteResponse>(

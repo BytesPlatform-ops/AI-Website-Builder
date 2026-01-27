@@ -5,7 +5,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '@middleware/error.middleware';
-import { logoUpload, handleUploadError } from '@middleware/upload.middleware';
+import { siteUploadFields, handleUploadError } from '@middleware/upload.middleware';
 import * as siteController from '@controllers/site.controller';
 
 const router = Router();
@@ -20,7 +20,11 @@ const router = Router();
  * - about: string (required)
  * - services: string[] (required, JSON array)
  * - contactInfo: object (required, JSON object with email, phone, etc.)
+ * - socialLinks: object (optional, JSON object with social media URLs)
  * - logo: file (optional, image file)
+ * - heroImage: file (optional, image for hero section)
+ * - aboutImage: file (optional, image for about section)
+ * - galleryImage0-5: files (optional, up to 6 gallery images)
  *
  * Response:
  * {
@@ -31,7 +35,7 @@ const router = Router();
  */
 router.post(
   '/generate',
-  logoUpload.single('logo'),
+  siteUploadFields,
   handleUploadError,
   asyncHandler(siteController.generateSite),
 );
