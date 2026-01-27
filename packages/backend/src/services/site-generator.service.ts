@@ -4,6 +4,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { AppError } from '@utils/error.utils';
 import { logger } from '@utils/logger.utils';
+import { industryAnalyzerService, IndustryAnalysis } from './industry-analyzer.service';
+import { premiumTemplateService, SectionData } from './premium-template.service';
 
 export interface SiteGeneratorInput {
   siteId: string;
@@ -24,6 +26,7 @@ export interface SiteGeneratorInput {
     secondary: string;
     accent: string;
   };
+  usePremiumGeneration?: boolean;  // Flag to use new AI-powered generation
 }
 
 export interface GeneratedSite {
@@ -76,17 +79,23 @@ class SiteGeneratorService {
       siteId: input.siteId,
       templateId: input.templateId,
       folderName,
+      usePremiumGeneration: input.usePremiumGeneration ?? true,
     });
 
     try {
-      // Validate template exists
-      const template = this.getTemplate(input.templateId);
-
       // Create directory structure
       await this.createDirectoryStructure(folderPath);
 
-      // Copy/process files
-      const files = await this.generateFiles(folderPath, input, template);
+      let files: string[];
+
+      // Use premium generation by default (or when explicitly enabled)
+      if (input.usePremiumGeneration !== false) {
+        files = await this.generatePremiumSite(folderPath, input);
+      } else {
+        // Fallback to legacy template-based generation
+        const template = this.getTemplate(input.templateId);
+        files = await this.generateFiles(folderPath, input, template);
+      }
 
       logger.info('Site generation completed', {
         siteId: input.siteId,
@@ -105,6 +114,108 @@ class SiteGeneratorService {
       logger.error('Site generation failed', error, { siteId: input.siteId });
       throw error;
     }
+  }
+
+  /**
+   * Generate premium AI-powered website
+   */
+  private async generatePremiumSite(
+    folderPath: string,
+    input: SiteGeneratorInput
+  ): Promise<string[]> {
+    const files: string[] = [];
+
+    logger.info('Starting premium site generation', {
+      businessName: input.businessName,
+      servicesCount: input.services.length,
+    });
+
+    // Step 1: Analyze the business to get industry profile and design tokens
+    const analysis = industryAnalyzerService.analyzeBusinessDescription(
+      input.businessName,
+      input.about || input.tagline || '',
+      input.services
+    );
+
+    logger.info('Industry analysis complete', {
+      industry: analysis.profile.industry,
+      subCategory: analysis.profile.subCategory,
+      sectionsCount: analysis.sectionOrder.length,
+    });
+
+    // Step 2: Override with user colors if provided
+    if (input.colors) {
+      analysis.designTokens = industryAnalyzerService.mergeWithUserColors(
+        analysis.designTokens,
+        input.colors
+      );
+    }
+
+    // Step 3: Prepare section data
+    const sectionData: SectionData = {
+      businessName: input.businessName,
+      tagline: input.tagline,
+      about: input.about,
+      services: input.services,
+      contactInfo: {
+        email: input.contactInfo.email,
+        phone: input.contactInfo.phone,
+        address: input.contactInfo.address,
+      },
+      logoUrl: input.logoFilePath ? `assets/images/logo${path.extname(input.logoFilePath)}` : undefined,
+    };
+
+    // Step 4: Generate HTML, CSS, and JS using premium template service
+    const htmlContent = premiumTemplateService.generateHTML(sectionData, analysis);
+    const cssContent = premiumTemplateService.generateCSS(analysis);
+    const jsContent = premiumTemplateService.generateJS(analysis);
+
+    // Write index.html (self-contained with embedded CSS/JS)
+    const htmlPath = path.join(folderPath, 'index.html');
+    await fs.writeFile(htmlPath, htmlContent, 'utf-8');
+    files.push('index.html');
+    logger.debug('Generated premium index.html', { size: htmlContent.length });
+
+    // Also write separate CSS file for customization
+    const cssPath = path.join(folderPath, 'css', 'styles.css');
+    await fs.writeFile(cssPath, cssContent, 'utf-8');
+    files.push('css/styles.css');
+    logger.debug('Generated premium styles.css', { size: cssContent.length });
+
+    // Also write separate JS file
+    const jsPath = path.join(folderPath, 'js', 'scripts.js');
+    await fs.writeFile(jsPath, jsContent, 'utf-8');
+    files.push('js/scripts.js');
+    logger.debug('Generated premium scripts.js', { size: jsContent.length });
+
+    // Copy logo if provided
+    if (input.logoFilePath) {
+      try {
+        const logoFileName = `logo${path.extname(input.logoFilePath)}`;
+        const logoDestPath = path.join(folderPath, 'assets', 'images', logoFileName);
+        await fs.copyFile(input.logoFilePath, logoDestPath);
+        files.push(`assets/images/${logoFileName}`);
+        logger.debug('Copied logo file', { logoFileName });
+      } catch (error) {
+        logger.warn('Failed to copy logo file', { error });
+      }
+    }
+
+    // Generate site metadata
+    const metadataPath = path.join(folderPath, 'site-meta.json');
+    const metadata = {
+      businessName: input.businessName,
+      industry: analysis.profile.industry,
+      subCategory: analysis.profile.subCategory,
+      designTokens: analysis.designTokens,
+      sections: analysis.sectionOrder,
+      generatedAt: new Date().toISOString(),
+      version: '2.0-premium',
+    };
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf-8');
+    files.push('site-meta.json');
+
+    return files;
   }
 
   /**

@@ -7,11 +7,12 @@ export * from './site.service';
 export * from './color.service';
 export * from './ai.service';
 export * from './site-generator.service';
+export * from './industry-analyzer.service';
+export * from './premium-template.service';
 
 // TODO: Export additional services as they are created
 // export * from './user.service';
 // export * from './page.service';
-// export * from './ai.service';
 // export * from './upload.service';
 // export * from './deployment.service';
 // export * from './auth.service';
