@@ -9,6 +9,8 @@ export * from './ai.service';
 export * from './site-generator.service';
 export * from './industry-analyzer.service';
 export * from './premium-template.service';
+export * from './stock-image.service';
+export * from './ai-content.service';
 
 // TODO: Export additional services as they are created
 // export * from './user.service';

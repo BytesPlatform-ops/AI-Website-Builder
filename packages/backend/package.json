@@ -26,8 +26,10 @@
     "express": "^4.18.0",
     "helmet": "^7.0.0",
     "multer": "^1.4.5-lts.1",
+    "node-fetch": "^2.7.0",
     "node-vibrant": "^4.0.3",
     "openai": "^4.72.1",
+    "unsplash-js": "^7.0.20",
     "uuid": "^9.0.0"
   },
   "devDependencies": {
@@ -36,6 +38,7 @@
     "@types/jest": "^29.0.0",
     "@types/multer": "^1.4.7",
     "@types/node": "^20.0.0",
+    "@types/node-fetch": "^2.6.13",
     "@types/uuid": "^9.0.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",

@@ -6,6 +6,8 @@ import { AppError } from '@utils/error.utils';
 import { logger } from '@utils/logger.utils';
 import { industryAnalyzerService, IndustryAnalysis } from './industry-analyzer.service';
 import { premiumTemplateService, SectionData } from './premium-template.service';
+import { stockImageService, StockImage } from './stock-image.service';
+import { aiWebsiteContentService, GeneratedContent } from './ai-content.service';
 
 export interface SiteGeneratorInput {
   siteId: string;
@@ -151,11 +153,34 @@ class SiteGeneratorService {
       );
     }
 
-    // Step 3: Prepare section data
+    // Step 3: Generate AI content (in parallel with stock images)
+    const [aiContent, heroImage, testimonialImages] = await Promise.all([
+      aiWebsiteContentService.generateWebsiteContent(
+        {
+          businessName: input.businessName,
+          tagline: input.tagline,
+          about: input.about,
+          services: input.services,
+          industry: analysis.profile.industry,
+          tone: analysis.profile.tone,
+        },
+        analysis
+      ),
+      stockImageService.getHeroImage(analysis.profile.industry),
+      stockImageService.getTestimonialImages(analysis.profile.industry, 3),
+    ]);
+
+    logger.info('AI content and stock images generated', {
+      hasAiContent: !!aiContent,
+      heroImageUrl: heroImage?.url?.slice(0, 50),
+      testimonialCount: testimonialImages.length,
+    });
+
+    // Step 4: Prepare section data with AI content and stock images
     const sectionData: SectionData = {
       businessName: input.businessName,
-      tagline: input.tagline,
-      about: input.about,
+      tagline: input.tagline || aiContent.hero.subheadline,
+      about: input.about || aiContent.about.paragraphs.join('\n\n'),
       services: input.services,
       contactInfo: {
         email: input.contactInfo.email,
@@ -163,9 +188,16 @@ class SiteGeneratorService {
         address: input.contactInfo.address,
       },
       logoUrl: input.logoFilePath ? `assets/images/logo${path.extname(input.logoFilePath)}` : undefined,
+      // Enhanced with AI content
+      aiContent,
+      // Enhanced with stock images
+      stockImages: {
+        hero: heroImage,
+        testimonials: testimonialImages,
+      },
     };
 
-    // Step 4: Generate HTML, CSS, and JS using premium template service
+    // Step 5: Generate HTML, CSS, and JS using premium template service
     const htmlContent = premiumTemplateService.generateHTML(sectionData, analysis);
     const cssContent = premiumTemplateService.generateCSS(analysis);
     const jsContent = premiumTemplateService.generateJS(analysis);

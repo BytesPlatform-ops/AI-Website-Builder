@@ -1,5 +1,7 @@
 // Premium Template Service - Modular, industry-aware templates
 import { DesignTokens, IndustryAnalysis } from './industry-analyzer.service';
+import { GeneratedContent } from './ai-content.service';
+import { StockImage } from './stock-image.service';
 import { logger } from '@utils/logger.utils';
 
 export interface SectionData {
@@ -13,6 +15,16 @@ export interface SectionData {
     address?: string;
   };
   logoUrl?: string;
+  // AI-generated content
+  aiContent?: GeneratedContent;
+  // Stock images for sections
+  stockImages?: {
+    hero?: StockImage;
+    about?: StockImage;
+    team?: StockImage[];
+    testimonials?: StockImage[];
+    services?: StockImage[];
+  };
 }
 
 interface SectionGenerator {
@@ -123,13 +135,26 @@ class PremiumTemplateService {
   ): string {
     const { designTokens, profile } = analysis;
     
+    // Use AI-generated SEO metadata if available
+    const aiMeta = data.aiContent?.metadata;
+    const seoTitle = aiMeta?.seoTitle || `${data.businessName} | ${profile.subCategory}`;
+    const seoDescription = aiMeta?.seoDescription || data.about || data.tagline || `Welcome to ${data.businessName}`;
+    const keywords = aiMeta?.keywords?.join(', ') || `${data.businessName}, ${profile.industry}, ${profile.subCategory}`;
+    
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="${escapeHtml(data.about || data.tagline || `Welcome to ${data.businessName}`)}">
-    <title>${escapeHtml(data.businessName)} | ${profile.subCategory}</title>
+    <meta name="description" content="${escapeHtml(seoDescription)}">
+    <meta name="keywords" content="${escapeHtml(keywords)}">
+    <meta property="og:title" content="${escapeHtml(seoTitle)}">
+    <meta property="og:description" content="${escapeHtml(seoDescription)}">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${escapeHtml(seoTitle)}">
+    <meta name="twitter:description" content="${escapeHtml(seoDescription)}">
+    <title>${escapeHtml(seoTitle)}</title>
     
     <!-- Preconnect to Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -167,23 +192,35 @@ class PremiumTemplateService {
 
 function generateHeroSection(data: SectionData, analysis: IndustryAnalysis): string {
   const { contentSuggestions, profile, designTokens } = analysis;
-  const headline = contentSuggestions.heroHeadlines[0];
-  const cta = contentSuggestions.ctaButtons[0];
+  
+  // Use AI-generated content if available, otherwise fall back to suggestions
+  const aiHero = data.aiContent?.hero;
+  const headline = aiHero?.headline || contentSuggestions.heroHeadlines[0];
+  const subheadline = aiHero?.subheadline || data.about?.substring(0, 150) || `Welcome to ${data.businessName}.`;
+  const ctaPrimary = aiHero?.ctaPrimary || contentSuggestions.ctaButtons[0]?.primary;
+  const ctaSecondary = aiHero?.ctaSecondary || contentSuggestions.ctaButtons[0]?.secondary;
+  
+  // Use stock image for hero background if available
+  const heroImage = data.stockImages?.hero;
+  const heroBackgroundStyle = heroImage 
+    ? `background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.7)), url('${heroImage.url}'); background-size: cover; background-position: center;`
+    : '';
+  
   const isDark = isColorDark(designTokens.colors.background);
   
   return `
-    <section class="hero" id="home">
+    <section class="hero" id="home" style="${heroBackgroundStyle}">
       <div class="hero-background">
         <div class="hero-gradient"></div>
-        <div class="hero-pattern"></div>
+        ${!heroImage ? '<div class="hero-pattern"></div>' : ''}
       </div>
       <div class="hero-content">
         <div class="hero-badge">${profile.subCategory}</div>
-        <h1 class="hero-title">${escapeHtml(data.tagline || headline)}</h1>
-        <p class="hero-subtitle">${escapeHtml(data.about?.substring(0, 150) || `Welcome to ${data.businessName}. ${headline}`)}</p>
+        <h1 class="hero-title">${escapeHtml(headline)}</h1>
+        <p class="hero-subtitle">${escapeHtml(subheadline)}</p>
         <div class="hero-cta-group">
-          <a href="#contact" class="btn btn-primary btn-lg">${cta.primary}</a>
-          <a href="#about" class="btn btn-secondary btn-lg">${cta.secondary}</a>
+          <a href="#contact" class="btn btn-primary btn-lg">${ctaPrimary}</a>
+          <a href="#about" class="btn btn-secondary btn-lg">${ctaSecondary}</a>
         </div>
         <div class="hero-trust-signals">
           ${profile.trustSignals.slice(0, 3).map((signal, i) => `
@@ -194,6 +231,7 @@ function generateHeroSection(data: SectionData, analysis: IndustryAnalysis): str
           `).join('')}
         </div>
       </div>
+      ${heroImage ? `<div class="hero-image-credit">Photo by <a href="${heroImage.photographerUrl}" target="_blank" rel="noopener">${heroImage.photographer}</a></div>` : ''}
       <div class="hero-scroll-indicator">
         <span>Scroll</span>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -206,20 +244,35 @@ function generateHeroSection(data: SectionData, analysis: IndustryAnalysis): str
 function generateServicesSection(data: SectionData, analysis: IndustryAnalysis): string {
   const { profile } = analysis;
   
+  // Use AI-generated content if available
+  const aiServices = data.aiContent?.services;
+  const headline = aiServices?.headline || 'Our Services';
+  const subheadline = aiServices?.subheadline || 'Professional solutions tailored to your needs';
+  
+  // Map services with AI descriptions if available
+  const servicesWithDescriptions = data.services.map((service, i) => {
+    const aiItem = aiServices?.items?.[i];
+    return {
+      title: service,
+      description: aiItem?.description || `Professional ${service.toLowerCase()} services designed to meet your specific requirements and exceed expectations.`,
+      icon: aiItem?.icon,
+    };
+  });
+  
   return `
     <section class="services-section" id="services">
       <div class="container">
         <div class="section-header">
           <span class="section-badge">What We Offer</span>
-          <h2 class="section-title">Our Services</h2>
-          <p class="section-subtitle">Professional solutions tailored to your needs</p>
+          <h2 class="section-title">${escapeHtml(headline)}</h2>
+          <p class="section-subtitle">${escapeHtml(subheadline)}</p>
         </div>
         <div class="services-grid">
-          ${data.services.map((service, i) => `
+          ${servicesWithDescriptions.map((service, i) => `
             <div class="service-card" style="--delay: ${i * 0.1}s">
               <div class="service-icon">${getServiceIcon(i, profile.industry)}</div>
-              <h3 class="service-title">${escapeHtml(service)}</h3>
-              <p class="service-description">Professional ${service.toLowerCase()} services designed to meet your specific requirements and exceed expectations.</p>
+              <h3 class="service-title">${escapeHtml(service.title)}</h3>
+              <p class="service-description">${escapeHtml(service.description)}</p>
               <a href="#contact" class="service-link">
                 Learn More
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -687,24 +740,39 @@ function generateCaseStudiesSection(data: SectionData, analysis: IndustryAnalysi
 function generateTestimonialsSection(data: SectionData, analysis: IndustryAnalysis): string {
   const { profile } = analysis;
   
+  // Use AI-generated testimonials if available
+  const aiTestimonials = data.aiContent?.testimonials;
+  const headline = aiTestimonials?.headline || 'What Our Clients Say';
+  
+  const testimonials = aiTestimonials?.items?.length 
+    ? aiTestimonials.items.slice(0, 3)
+    : [
+        { quote: `Exceptional service from start to finish. ${data.businessName} exceeded our expectations in every way.`, author: 'Sarah Johnson', role: 'CEO', company: 'Tech Corp' },
+        { quote: `Professional, reliable, and truly dedicated to their clients. Highly recommended!`, author: 'Michael Chen', role: 'Founder', company: 'StartupXYZ' },
+        { quote: `Working with ${data.businessName} was a game-changer for our business. Outstanding results!`, author: 'Emily Rodriguez', role: 'Director', company: 'Growth Inc' },
+      ];
+  
+  // Get testimonial background images if available
+  const testimonialImages = data.stockImages?.testimonials || [];
+  
   return `
     <section class="testimonials-section" id="testimonials">
       <div class="container">
         <div class="section-header">
           <span class="section-badge">Testimonials</span>
-          <h2 class="section-title">What Our Clients Say</h2>
+          <h2 class="section-title">${escapeHtml(headline)}</h2>
           <p class="section-subtitle">Real stories from satisfied customers</p>
         </div>
         <div class="testimonials-grid">
-          ${[1, 2, 3].map(i => `
+          ${testimonials.map((t, i) => `
             <div class="testimonial-card" style="--delay: ${i * 0.1}s">
               <div class="testimonial-rating">★★★★★</div>
-              <p class="testimonial-text">"Exceptional service from start to finish. ${data.businessName} exceeded our expectations in every way."</p>
+              <p class="testimonial-text">"${escapeHtml(t.quote)}"</p>
               <div class="testimonial-author">
-                <div class="testimonial-avatar">${getAvatarIcon()}</div>
+                <div class="testimonial-avatar" ${testimonialImages[i] ? `style="background-image: url('${testimonialImages[i].urlThumb}'); background-size: cover;"` : ''}>${!testimonialImages[i] ? getAvatarIcon() : ''}</div>
                 <div class="testimonial-info">
-                  <span class="testimonial-name">Happy Client ${i}</span>
-                  <span class="testimonial-role">Verified Customer</span>
+                  <span class="testimonial-name">${escapeHtml(t.author)}</span>
+                  <span class="testimonial-role">${escapeHtml(t.role)}${t.company ? `, ${escapeHtml(t.company)}` : ''}</span>
                 </div>
               </div>
             </div>
@@ -717,34 +785,44 @@ function generateTestimonialsSection(data: SectionData, analysis: IndustryAnalys
 function generateAboutSection(data: SectionData, analysis: IndustryAnalysis): string {
   const { contentSuggestions } = analysis;
   
+  // Use AI-generated content if available
+  const aiAbout = data.aiContent?.about;
+  const headline = aiAbout?.headline || 'Who We Are';
+  const paragraphs = aiAbout?.paragraphs || [data.about || contentSuggestions.aboutIntro];
+  const stats = aiAbout?.stats || [
+    { value: '10+', label: 'Years Experience' },
+    { value: '500+', label: 'Happy Clients' },
+    { value: '100%', label: 'Satisfaction' },
+  ];
+  
+  // Use about stock image if available
+  const aboutImage = data.stockImages?.about;
+  
   return `
     <section class="about-section" id="about">
       <div class="container">
         <div class="about-grid">
           <div class="about-content">
             <span class="section-badge">About Us</span>
-            <h2 class="section-title">Who We Are</h2>
-            <p class="about-text">${escapeHtml(data.about || contentSuggestions.aboutIntro)}</p>
+            <h2 class="section-title">${escapeHtml(headline)}</h2>
+            ${paragraphs.map(p => `<p class="about-text">${escapeHtml(p)}</p>`).join('')}
             <div class="about-stats">
-              <div class="about-stat">
-                <span class="stat-number">10+</span>
-                <span class="stat-label">Years Experience</span>
-              </div>
-              <div class="about-stat">
-                <span class="stat-number">500+</span>
-                <span class="stat-label">Happy Clients</span>
-              </div>
-              <div class="about-stat">
-                <span class="stat-number">100%</span>
-                <span class="stat-label">Satisfaction</span>
-              </div>
+              ${stats.slice(0, 3).map(stat => `
+                <div class="about-stat">
+                  <span class="stat-number">${escapeHtml(stat.value)}</span>
+                  <span class="stat-label">${escapeHtml(stat.label)}</span>
+                </div>
+              `).join('')}
             </div>
           </div>
           <div class="about-image">
             <div class="image-frame">
-              <div class="image-placeholder" style="background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);">
-                ${getBuildingIcon()}
-              </div>
+              ${aboutImage 
+                ? `<img src="${aboutImage.url}" alt="${escapeHtml(aboutImage.alt)}" class="about-img" loading="lazy" />`
+                : `<div class="image-placeholder" style="background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);">
+                    ${getBuildingIcon()}
+                  </div>`
+              }
             </div>
           </div>
         </div>
@@ -906,15 +984,21 @@ function generateConsultationCtaSection(data: SectionData, analysis: IndustryAna
 function generateCtaSection(data: SectionData, analysis: IndustryAnalysis): string {
   const { contentSuggestions } = analysis;
   const cta = contentSuggestions.ctaButtons[0];
+  
+  // Use AI-generated CTA content if available
+  const aiCta = data.aiContent?.cta;
+  const headline = aiCta?.headline || 'Ready to Get Started?';
+  const subheadline = aiCta?.subheadline || 'Take the next step and discover what we can do for you.';
+  const buttonText = aiCta?.buttonText || cta.primary;
 
   return `
     <section class="cta-section">
       <div class="container">
         <div class="cta-content">
-          <h2 class="cta-title">Ready to Get Started?</h2>
-          <p class="cta-text">Take the next step and discover what we can do for you.</p>
+          <h2 class="cta-title">${escapeHtml(headline)}</h2>
+          <p class="cta-text">${escapeHtml(subheadline)}</p>
           <div class="cta-buttons">
-            <a href="#contact" class="btn btn-primary btn-lg">${cta.primary}</a>
+            <a href="#contact" class="btn btn-primary btn-lg">${escapeHtml(buttonText)}</a>
             <a href="#about" class="btn btn-secondary btn-lg">${cta.secondary}</a>
           </div>
         </div>
@@ -988,33 +1072,34 @@ function generateEnrollmentSection(data: SectionData, analysis: IndustryAnalysis
 }
 
 function generateFaqSection(data: SectionData, analysis: IndustryAnalysis): string {
+  // Use AI-generated FAQ content if available
+  const aiFaq = data.aiContent?.faq;
+  const headline = aiFaq?.headline || 'Common Questions';
+  const faqItems = aiFaq?.items?.length 
+    ? aiFaq.items
+    : [
+        { question: 'What services do you offer?', answer: `We offer a comprehensive range of services tailored to your needs. Contact us to learn more about how we can help you.` },
+        { question: 'How can I get started?', answer: `Getting started is easy! Simply reach out through our contact form or give us a call, and we'll guide you through the process.` },
+        { question: 'What makes you different?', answer: `Our commitment to excellence, personalized approach, and proven track record set us apart. We're dedicated to your success.` },
+      ];
+  
   return `
     <section class="faq-section" id="faq">
       <div class="container">
         <div class="section-header">
           <span class="section-badge">FAQ</span>
-          <h2 class="section-title">Common Questions</h2>
+          <h2 class="section-title">${escapeHtml(headline)}</h2>
           <p class="section-subtitle">Find answers to frequently asked questions</p>
         </div>
         <div class="faq-list">
-          <div class="faq-item">
-            <button class="faq-question">What services do you offer?</button>
-            <div class="faq-answer">
-              <p>We offer a comprehensive range of services tailored to your needs. Contact us to learn more about how we can help you.</p>
+          ${faqItems.map(item => `
+            <div class="faq-item">
+              <button class="faq-question">${escapeHtml(item.question)}</button>
+              <div class="faq-answer">
+                <p>${escapeHtml(item.answer)}</p>
+              </div>
             </div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-question">How can I get started?</button>
-            <div class="faq-answer">
-              <p>Getting started is easy! Simply reach out through our contact form or give us a call, and we'll guide you through the process.</p>
-            </div>
-          </div>
-          <div class="faq-item">
-            <button class="faq-question">What makes you different?</button>
-            <div class="faq-answer">
-              <p>Our commitment to excellence, personalized approach, and proven track record set us apart. We're dedicated to your success.</p>
-            </div>
-          </div>
+          `).join('')}
         </div>
       </div>
     </section>`;
@@ -1063,13 +1148,18 @@ function generateReviewsSection(data: SectionData, analysis: IndustryAnalysis): 
 function generateFooterSection(data: SectionData, analysis: IndustryAnalysis): string {
   const year = new Date().getFullYear();
   
+  // Use AI-generated footer content if available
+  const aiFooter = data.aiContent?.footer;
+  const tagline = aiFooter?.tagline || data.tagline || 'Excellence in everything we do';
+  const copyright = aiFooter?.copyright || `© ${year} ${data.businessName}. All rights reserved.`;
+  
   return `
     <footer class="footer">
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
             <h3 class="footer-logo">${escapeHtml(data.businessName)}</h3>
-            <p class="footer-tagline">${escapeHtml(data.tagline || 'Excellence in everything we do')}</p>
+            <p class="footer-tagline">${escapeHtml(tagline)}</p>
           </div>
           <div class="footer-links">
             <h4>Quick Links</h4>
@@ -1088,7 +1178,7 @@ function generateFooterSection(data: SectionData, analysis: IndustryAnalysis): s
           </div>
         </div>
         <div class="footer-bottom">
-          <p>&copy; ${year} ${escapeHtml(data.businessName)}. All rights reserved.</p>
+          <p>${escapeHtml(copyright)}</p>
         </div>
       </div>
     </footer>`;
@@ -1432,12 +1522,13 @@ section {
   justify-content: center;
   padding-top: 72px;
   overflow: hidden;
+  background-color: var(--color-background);
 }
 
 .hero-background {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
 }
 
 .hero-gradient {
@@ -1455,11 +1546,27 @@ section {
   opacity: 0.1;
 }
 
+.hero-image-credit {
+  position: absolute;
+  bottom: 1rem;
+  right: 1rem;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  z-index: 5;
+}
+
+.hero-image-credit a {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: underline;
+}
+
 .hero-content {
   text-align: center;
   max-width: 800px;
   padding: 2rem;
   animation: fadeInUp 0.8s ease-out;
+  position: relative;
+  z-index: 1;
 }
 
 .hero-badge {
