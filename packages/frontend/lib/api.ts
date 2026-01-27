@@ -1,0 +1,104 @@
+/**
+ * API Service
+ * Axios setup and API methods for Website Builder
+ */
+
+import axios, { AxiosError } from 'axios';
+import type {
+  GenerateSiteRequest,
+  GenerateSiteResponse,
+  GetSiteResponse,
+  ListSitesResponse,
+} from '@/types/site.types';
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Response interceptor for error handling
+api.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    if (error.response) {
+      // Server responded with error
+      const message =
+        (error.response.data as { message?: string })?.message ||
+        'An error occurred';
+      console.error('API Error:', message);
+      throw new Error(message);
+    } else if (error.request) {
+      // Request made but no response
+      console.error('Network Error:', error.message);
+      throw new Error('Network error. Please check your connection.');
+    } else {
+      // Something else happened
+      console.error('Error:', error.message);
+      throw new Error(error.message);
+    }
+  },
+);
+
+/**
+ * Generate a new website
+ */
+export async function generateSite(
+  data: GenerateSiteRequest,
+  logoFile?: File,
+): Promise<GenerateSiteResponse> {
+  const formData = new FormData();
+  formData.append('businessName', data.businessName);
+  formData.append('tagline', data.tagline);
+  formData.append('about', data.about);
+  formData.append('services', JSON.stringify(data.services));
+  formData.append('contactInfo', JSON.stringify(data.contactInfo));
+
+  if (data.templateId) {
+    formData.append('templateId', data.templateId);
+  }
+
+  if (logoFile) {
+    formData.append('logo', logoFile);
+  }
+
+  const response = await api.post<GenerateSiteResponse>(
+    '/api/site/generate',
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
+  );
+
+  return response.data;
+}
+
+/**
+ * Get site by ID
+ */
+export async function getSiteById(id: string): Promise<GetSiteResponse> {
+  const response = await api.get<GetSiteResponse>(`/api/site/${id}`);
+  return response.data;
+}
+
+/**
+ * List all sites
+ */
+export async function listSites(params?: {
+  skip?: number;
+  take?: number;
+}): Promise<ListSitesResponse> {
+  const response = await api.get<ListSitesResponse>('/api/site', {
+    params,
+  });
+  return response.data;
+}
+
+export default api;

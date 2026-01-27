@@ -21,6 +21,7 @@ import { corsMiddleware } from './middleware/cors.middleware';
 
 // Route imports
 import healthRoutes from './routes/health.routes';
+import previewRoutes from './routes/preview.routes';
 import apiRoutes from './routes';
 
 // ============================================================================
@@ -72,6 +73,16 @@ app.use(requestIdHeaderMiddleware);
 // ============================================================================
 
 app.use('/', healthRoutes);
+
+// ============================================================================
+// Preview Routes (No auth required - for iframe embedding)
+// ============================================================================
+
+/**
+ * Preview routes at /preview
+ * Serves generated HTML files for iframe preview
+ */
+app.use('/preview', previewRoutes);
 
 // ============================================================================
 // API Routes (Modular route organization)

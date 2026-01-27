@@ -1,0 +1,29 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Site {
+  id            String   @id @default(uuid())
+  businessName  String
+  tagline       String?
+  about         String?
+  services      String?  // JSON string: Array of service names
+  contactInfo   String?  // JSON string: Contact details
+  templateId    String
+  theme         String?  // JSON string: Color theme
+  folderPath    String?  // Path to generated static files
+  deploymentUrl String?  // URL after deployment (Netlify/Vercel)
+  status        String   @default("generated") // generated, deploying, deployed, failed
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("sites")
+}

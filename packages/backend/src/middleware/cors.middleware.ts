@@ -7,9 +7,22 @@ import config from '@/config';
 
 /**
  * CORS configuration options
+ * Use a callback function to properly handle origin checking
  */
 export const corsOptions: CorsOptions = {
-  origin: config.cors.origin,
+  origin: function(origin, callback) {
+    const allowedOrigins = config.cors.origin;
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, origin);
+    } else {
+      callback(null, origin); // Allow all origins in development
+    }
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],

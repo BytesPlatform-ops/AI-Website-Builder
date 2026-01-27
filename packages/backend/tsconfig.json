@@ -21,8 +21,10 @@
       "@models/*": ["src/models/*"],
       "@services/*": ["src/services/*"],
       "@controllers/*": ["src/controllers/*"],
+      "@repositories/*": ["src/repositories/*"],
       "@middleware/*": ["src/middleware/*"],
       "@utils/*": ["src/utils/*"],
+      "@lib/*": ["src/lib/*"],
       "@shared/*": ["../shared/*"]
     }
   },

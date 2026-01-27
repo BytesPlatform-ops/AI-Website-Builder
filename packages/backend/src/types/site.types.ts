@@ -12,6 +12,7 @@ export interface GenerateSiteRequest {
   about: string;
   services: string[];
   contactInfo: ContactInfo;
+  templateId?: string; // Optional: User can choose template
 }
 
 /**
@@ -61,6 +62,7 @@ export interface GeneratedSiteData {
   createdAt: string;
   templateId?: string;
   deploymentUrl?: string;
+  folderPath?: string; // Path to generated site folder
 }
 
 /**

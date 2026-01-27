@@ -22,6 +22,29 @@ interface HealthData {
 }
 
 /**
+ * GET /
+ * API root - provides API information
+ */
+router.get('/', (req: Request, res: Response) => {
+  const response = {
+    success: true,
+    message: 'Website Builder API',
+    version: '1.0.0',
+    endpoints: {
+      health: 'GET /health',
+      api: 'GET /api',
+      generateSite: 'POST /api/site/generate',
+      getSite: 'GET /api/site/:id',
+      listSites: 'GET /api/site',
+    },
+    documentation: 'Visit /api for API routes',
+    timestamp: new Date().toISOString(),
+  };
+
+  res.status(200).json(response);
+});
+
+/**
  * GET /health
  * Basic health check - used by load balancers
  */

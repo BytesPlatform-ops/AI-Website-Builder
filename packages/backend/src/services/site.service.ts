@@ -11,6 +11,8 @@ import type {
 } from '../types/site.types';
 import { aiContentService } from '@services/ai.service';
 import { colorService } from '@services/color.service';
+import { siteGeneratorService } from '@services/site-generator.service';
+import { siteRepository } from '@repositories/site.repository';
 import { logger } from '@utils/logger.utils';
 
 /**
@@ -26,36 +28,103 @@ export class SiteService {
   ): Promise<GeneratedSiteData> {
     const siteId = uuidv4();
 
-    logger.info('Starting site generation', {
+    logger.info('Starting site generation workflow', {
       siteId,
       businessName: data.businessName,
       hasLogo: !!logoFile,
+      servicesCount: data.services.length,
     });
 
     try {
-      // Process logo if provided
+      // ===== STEP 1: Extract colors from logo =====
+      logger.info('Step 1: Color extraction', { siteId });
       let logo: LogoFile | undefined;
-      let theme:
-        | { primaryColor?: string; secondaryColor?: string; accentColor?: string }
+      let extractedColors:
+        | { primary: string; secondary: string; accent: string }
         | undefined;
 
       if (logoFile) {
         logo = await this.processLogo(logoFile);
 
-        const palette = await colorService.extractPalette(logo.path);
-        theme = {
-          primaryColor: palette.primary,
-          secondaryColor: palette.secondary,
-          accentColor: palette.accent,
-        };
+        try {
+          const palette = await colorService.extractPalette(logo.path);
+          extractedColors = {
+            primary: palette.primary,
+            secondary: palette.secondary,
+            accent: palette.accent,
+          };
+          logger.debug('Colors extracted from logo', {
+            siteId,
+            colors: extractedColors,
+          });
+        } catch (colorError) {
+          logger.warn('Color extraction failed, using defaults', {
+            siteId,
+            error: colorError instanceof Error ? colorError.message : 'Unknown error',
+          });
+          // Graceful fallback: continue without custom colors
+        }
       }
 
-      const enhancedData = await this.enhanceContentWithAI(data);
+      // ===== STEP 2: Enhance content with AI =====
+      logger.info('Step 2: AI content enhancement', { siteId });
+      let enhancedData = data;
 
-      // TODO: Select and customize template
-      const templateId = await this.selectTemplate(data);
+      try {
+        enhancedData = await this.enhanceContentWithAI(data);
+        logger.debug('Content enhanced with AI', {
+          siteId,
+          taglineEnhanced: enhancedData.tagline !== data.tagline,
+          aboutEnhanced: enhancedData.about !== data.about,
+          servicesEnhanced: JSON.stringify(enhancedData.services) !== JSON.stringify(data.services),
+        });
+      } catch (aiError) {
+        logger.warn('AI enhancement failed, using original content', {
+          siteId,
+          error: aiError instanceof Error ? aiError.message : 'Unknown error',
+        });
+        // Graceful fallback: continue with original content
+        enhancedData = data;
+      }
 
-      // Create site data
+      // ===== STEP 3: Select template =====
+      logger.info('Step 3: Template selection', { siteId });
+      // Use user-provided template or auto-select based on service count
+      const templateId = data.templateId || (await this.selectTemplate(enhancedData));
+      logger.debug('Template selected', { 
+        siteId, 
+        templateId,
+        source: data.templateId ? 'user-selected' : 'auto-selected'
+      });
+
+      // ===== STEP 4: Generate static website =====
+      logger.info('Step 4: Generating static website', { siteId });
+      const generatedSite = await siteGeneratorService.generateSite({
+        siteId,
+        businessName: enhancedData.businessName,
+        tagline: enhancedData.tagline,
+        about: enhancedData.about,
+        services: enhancedData.services,
+        contactInfo: enhancedData.contactInfo,
+        templateId,
+        logoFilePath: logo?.path,
+        colors: extractedColors
+          ? {
+              primary: extractedColors.primary,
+              secondary: extractedColors.secondary,
+              accent: extractedColors.accent,
+            }
+          : undefined,
+      });
+
+      logger.debug('Static website generated', {
+        siteId,
+        folderPath: generatedSite.folderPath,
+        fileCount: generatedSite.files.length,
+      });
+
+      // ===== STEP 5: Create site record =====
+      logger.info('Step 5: Creating site record', { siteId });
       const siteData: GeneratedSiteData = {
         siteId,
         businessName: enhancedData.businessName,
@@ -64,24 +133,33 @@ export class SiteService {
         services: enhancedData.services,
         contactInfo: enhancedData.contactInfo,
         logo,
-        theme,
-        status: 'draft',
+        theme: extractedColors
+          ? {
+              primaryColor: extractedColors.primary,
+              secondaryColor: extractedColors.secondary,
+              accentColor: extractedColors.accent,
+            }
+          : undefined,
+        status: 'ready',
         createdAt: new Date().toISOString(),
         templateId,
+        folderPath: generatedSite.folderPath, // Add generated folder path
       };
 
-      // TODO: Save to database
+      // ===== STEP 6: Save to database =====
+      logger.info('Step 6: Saving site metadata to database', { siteId });
       await this.saveSiteToDatabase(siteData);
 
-      logger.info('Site generation completed', {
+      logger.info('Site generation completed successfully', {
         siteId,
         templateId,
+        folderPath: generatedSite.folderPath,
         status: siteData.status,
       });
 
       return siteData;
     } catch (error) {
-      logger.error('Site generation failed', error, { siteId });
+      logger.error('Site generation workflow failed', error, { siteId });
       throw error;
     }
   }
@@ -115,7 +193,8 @@ export class SiteService {
 
   /**
    * Enhance content with AI
-   * Placeholder for future implementation
+   * Attempts to enhance tagline, about, and services
+   * Falls back to original content if AI service unavailable
    */
   private async enhanceContentWithAI(
     data: GenerateSiteRequest,
@@ -130,52 +209,88 @@ export class SiteService {
       return data;
     }
 
-    const enhanced = await aiContentService.enhanceContent({
-      tagline: data.tagline,
-      about: data.about,
-      services: data.services,
-    });
+    try {
+      const enhanced = await aiContentService.enhanceContent({
+        about: data.about,
+        tagline: data.tagline,
+        services: data.services,
+      });
 
-    return {
-      ...data,
-      tagline: enhanced.tagline,
-      about: enhanced.about,
-      services: enhanced.services,
-    };
+      return {
+        ...data,
+        tagline: enhanced.tagline,
+        about: enhanced.about,
+        services: enhanced.services,
+      };
+    } catch (error) {
+      logger.warn('AI content enhancement failed, using original content', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      // Return original data if enhancement fails
+      return data;
+    }
   }
 
   /**
-   * Select appropriate template
-   * Placeholder for future implementation
+   * Select appropriate template based on business characteristics
+   * - 1-2 services: minimal-portfolio (clean, focused)
+   * - 3-5 services: modern-business (service cards, grid layout)
+   * - 6+ services: startup-bold (feature cards, energetic)
    */
   private async selectTemplate(data: GenerateSiteRequest): Promise<string> {
     logger.debug('Selecting template', {
       servicesCount: data.services.length,
+      businessName: data.businessName,
     });
 
-    // TODO: Implement intelligent template selection based on:
-    // - Number of services
-    // - Business type (detected from name/about)
-    // - User preferences
+    const serviceCount = data.services.length;
 
-    // For now, return default template
-    return 'default-business';
+    // Template selection logic
+    if (serviceCount <= 2) {
+      return 'minimal-portfolio';
+    } else if (serviceCount <= 5) {
+      return 'modern-business';
+    } else {
+      return 'startup-bold';
+    }
   }
 
   /**
-   * Save site to database
-   * Placeholder for future implementation
+   * Save site metadata to database
    */
   private async saveSiteToDatabase(siteData: GeneratedSiteData): Promise<void> {
-    logger.debug('Saving site to database', { siteId: siteData.siteId });
+    logger.debug('Saving site metadata to database', {
+      siteId: siteData.siteId,
+      templateId: siteData.templateId,
+      folderPath: siteData.folderPath,
+    });
 
-    // TODO: Implement database save
-    // - Save to PostgreSQL/MongoDB
-    // - Associate with user account
-    // - Store metadata
+    await siteRepository.createSite({
+      id: siteData.siteId,  // Use the same ID that's returned to frontend
+      businessName: siteData.businessName,
+      tagline: siteData.tagline,
+      about: siteData.about,
+      services: siteData.services,
+      contactInfo: siteData.contactInfo,
+      templateId: siteData.templateId || 'modern-business',
+      theme:
+        siteData.theme &&
+        siteData.theme.primaryColor &&
+        siteData.theme.secondaryColor &&
+        siteData.theme.accentColor
+          ? {
+              primary: siteData.theme.primaryColor,
+              secondary: siteData.theme.secondaryColor,
+              accent: siteData.theme.accentColor,
+            }
+          : undefined,
+      folderPath: siteData.folderPath,
+      status: siteData.status,
+    });
 
-    // For now, just log
-    logger.info('Site saved (placeholder)', { siteId: siteData.siteId });
+    logger.info('Site metadata saved to database', {
+      siteId: siteData.siteId,
+    });
   }
 
   /**

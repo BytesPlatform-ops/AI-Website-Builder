@@ -5,6 +5,7 @@
 
 import { Request, Response } from 'express';
 import { siteService } from '@services/site.service';
+import { siteRepository } from '@repositories/site.repository';
 import { validateGenerateSiteRequest } from '@utils/site.validation';
 import type { GenerateSiteResponse } from '../types/site.types';
 import { logger } from '@utils/logger.utils';
@@ -62,45 +63,38 @@ export async function generateSite(req: Request, res: Response): Promise<void> {
 
 /**
  * GET /api/site/:id
- * Get site details by ID (placeholder)
+ * Get site details by ID
  */
 export async function getSiteById(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
 
   logger.info('Get site request', { siteId: id, requestId: req.id });
 
-  // TODO: Implement get site from database
+  const site = await siteRepository.getSiteById(id);
 
   res.json({
     success: true,
     message: 'Site retrieved successfully',
-    data: {
-      siteId: id,
-      status: 'draft',
-      message: 'This is a placeholder. Database integration pending.',
-    },
+    data: site,
   });
 }
 
 /**
  * GET /api/site
- * List all sites for authenticated user (placeholder)
+ * List all sites with pagination
  */
 export async function listSites(req: Request, res: Response): Promise<void> {
   logger.info('List sites request', { requestId: req.id });
 
-  // TODO: Implement list sites from database
-  // TODO: Add pagination
-  // TODO: Filter by user ID
+  const skip = parseInt(req.query.skip as string) || 0;
+  const take = parseInt(req.query.take as string) || 50;
+
+  const result = await siteRepository.listSites({ skip, take });
 
   res.json({
     success: true,
     message: 'Sites retrieved successfully',
-    data: {
-      sites: [],
-      total: 0,
-      message: 'This is a placeholder. Database integration pending.',
-    },
+    data: result,
   });
 }
 

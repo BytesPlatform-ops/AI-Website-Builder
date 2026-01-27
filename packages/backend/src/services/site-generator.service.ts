@@ -151,22 +151,39 @@ class SiteGeneratorService {
   ): Promise<string[]> {
     const files: string[] = [];
 
-    // Process HTML
-    const htmlContent = this.populateTemplate(template.htmlTemplate, input);
+    // Process CSS first so we can embed it in HTML
+    const cssContent = this.populateStyles(template.cssTemplate, input);
+    
+    // Process JavaScript
+    const jsContent = this.populateScripts(template.jsTemplate, input);
+    
+    // Process HTML and embed CSS + JS for self-contained preview
+    let htmlContent = this.populateTemplate(template.htmlTemplate, input);
+    
+    // Replace external CSS link with embedded styles
+    htmlContent = htmlContent.replace(
+      '<link rel="stylesheet" href="css/styles.css">',
+      `<style>\n${cssContent}\n</style>`
+    );
+    
+    // Replace external JS link with embedded script
+    htmlContent = htmlContent.replace(
+      '<script src="js/scripts.js"></script>',
+      `<script>\n${jsContent}\n</script>`
+    );
+    
     const htmlPath = path.join(folderPath, 'index.html');
     await fs.writeFile(htmlPath, htmlContent, 'utf-8');
     files.push('index.html');
-    logger.debug('Generated index.html', { size: htmlContent.length });
+    logger.debug('Generated index.html with embedded CSS/JS', { size: htmlContent.length });
 
-    // Process CSS
-    const cssContent = this.populateStyles(template.cssTemplate, input);
+    // Also save separate CSS file for reference/customization
     const cssPath = path.join(folderPath, 'css', 'styles.css');
     await fs.writeFile(cssPath, cssContent, 'utf-8');
     files.push('css/styles.css');
     logger.debug('Generated styles.css', { size: cssContent.length });
 
-    // Process JavaScript
-    const jsContent = this.populateScripts(template.jsTemplate, input);
+    // Also save separate JS file for reference
     const jsPath = path.join(folderPath, 'js', 'scripts.js');
     await fs.writeFile(jsPath, jsContent, 'utf-8');
     files.push('js/scripts.js');
@@ -212,12 +229,36 @@ class SiteGeneratorService {
    * Populate HTML template with content
    */
   private populateTemplate(template: string, input: SiteGeneratorInput): string {
+    // Generate service cards with icons for better visual appeal
+    const serviceIcons = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>',
+    ];
+
     const servicesList = input.services
       .map(
-        (service) => `
+        (service, index) => `
       <div class="service-card">
+        <div class="service-icon">${serviceIcons[index % serviceIcons.length]}</div>
         <h3>${this.escapeHtml(service)}</h3>
-        <p>Professional ${this.escapeHtml(service)} services</p>
+        <p>Professional ${this.escapeHtml(service.toLowerCase())} services tailored to your unique needs.</p>
+      </div>
+    `,
+      )
+      .join('');
+
+    // Feature cards for startup-bold template (same structure, different class name)
+    const featureCards = input.services
+      .map(
+        (service, index) => `
+      <div class="feature-card">
+        <div class="feature-icon">${serviceIcons[index % serviceIcons.length]}</div>
+        <h3>${this.escapeHtml(service)}</h3>
+        <p>Professional ${this.escapeHtml(service.toLowerCase())} services tailored to your unique needs.</p>
       </div>
     `,
       )
@@ -230,6 +271,7 @@ class SiteGeneratorService {
       .replace(/\{\{tagline\}\}/g, this.escapeHtml(input.tagline))
       .replace(/\{\{about\}\}/g, this.escapeHtml(input.about))
       .replace(/\{\{services\}\}/g, servicesList)
+      .replace(/\{\{servicesCardsHtml\}\}/g, featureCards)  // Fix: add this replacement for startup-bold template
       .replace(/\{\{email\}\}/g, this.escapeHtml(input.contactInfo.email))
       .replace(/\{\{phone\}\}/g, this.escapeHtml(input.contactInfo.phone || 'Contact for details'))
       .replace(/\{\{contactLinks\}\}/g, contactLinks)
@@ -515,9 +557,28 @@ body {
   box-shadow: 0 8px 16px rgba(0,0,0,0.1);
 }
 
+.service-icon {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  color: white;
+}
+
 .service-card h3 {
   color: var(--primary);
   margin-bottom: 15px;
+  font-size: 18px;
+}
+
+.service-card p {
+  color: #666;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .contact {
@@ -900,9 +961,28 @@ body {
   transform: translateY(-5px);
 }
 
+.feature-icon {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, {{primaryColor}}30, {{secondaryColor}}30);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  color: {{primaryColor}};
+}
+
 .feature-card h3 {
   color: {{accentColor}};
   margin-bottom: 15px;
+  font-size: 20px;
+}
+
+.feature-card p {
+  color: #aaa;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .contact-section {

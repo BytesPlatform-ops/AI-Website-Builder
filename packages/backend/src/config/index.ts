@@ -63,9 +63,9 @@ export const config = {
     githubToken: process.env.GITHUB_TOKEN,
   },
   
-  // CORS
+  // CORS - allow both 3000 and 3001 for development
   cors: {
-    origin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
+    origin: (process.env.CORS_ORIGIN || 'http://localhost:3000,http://localhost:3001').split(','),
   },
   
   // Logging

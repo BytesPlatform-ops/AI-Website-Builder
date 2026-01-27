@@ -201,23 +201,45 @@ function validateContactInfo(contactInfo: any): void {
  * Main validation function for site generation request
  */
 export function validateGenerateSiteRequest(data: any): GenerateSiteRequest {
+  // Parse services if they come as JSON string from multipart/form-data
+  let services = data.services;
+  if (typeof services === 'string') {
+    try {
+      services = JSON.parse(services);
+    } catch (e) {
+      throw new ValidationError('Services must be a valid JSON array');
+    }
+  }
+
+  // Parse contactInfo if it comes as JSON string from multipart/form-data
+  let contactInfo = data.contactInfo;
+  if (typeof contactInfo === 'string') {
+    try {
+      contactInfo = JSON.parse(contactInfo);
+    } catch (e) {
+      throw new ValidationError('Contact info must be a valid JSON object');
+    }
+  }
+
+  // Now validate with parsed values
   validateBusinessName(data.businessName);
   validateTagline(data.tagline);
   validateAbout(data.about);
-  validateServices(data.services);
-  validateContactInfo(data.contactInfo);
+  validateServices(services);
+  validateContactInfo(contactInfo);
 
   // Return sanitized data
   return {
     businessName: data.businessName.trim(),
     tagline: data.tagline.trim(),
     about: data.about.trim(),
-    services: data.services.map((s: string) => s.trim()),
+    services: services.map((s: string) => s.trim()),
     contactInfo: {
-      email: data.contactInfo.email.trim(),
-      phone: data.contactInfo.phone?.trim(),
-      address: data.contactInfo.address?.trim(),
-      social: data.contactInfo.social,
+      email: contactInfo.email.trim(),
+      phone: contactInfo.phone?.trim(),
+      address: contactInfo.address?.trim(),
+      social: contactInfo.social,
     },
+    templateId: data.templateId || 'modern-business',
   };
 }
