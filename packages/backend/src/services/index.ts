@@ -9,6 +9,7 @@ export * from './ai.service';
 export * from './site-generator.service';
 export * from './industry-analyzer.service';
 export * from './premium-template.service';
+export * from './enhanced-template.service';
 export * from './stock-image.service';
 export * from './ai-content.service';
 

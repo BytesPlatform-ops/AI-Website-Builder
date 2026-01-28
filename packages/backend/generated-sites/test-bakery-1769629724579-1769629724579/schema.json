@@ -1,0 +1,60 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Restaurant",
+  "name": "Sweet Dreams Bakery",
+  "description": "At Sweet Dreams Bakery, we believe every celebration deserves a perfect cake. Our master bakers craft each creation with love, using only the finest ingredients sourced locally. From wedding cakes to birthday treats, we make your sweetest dreams come true.",
+  "url": "https://sweetdreamsbakery.com",
+  "email": "mailto:hello@sweetdreamsbakery.com",
+  "telephone": "(555) 123-CAKE",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "456 Baker Street, Sugartown, CA 94102"
+  },
+  "openingHours": "Mon-Sat: 7am-7pm, Sun: 8am-3pm",
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Custom Wedding Cakes"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Birthday & Celebration Cakes"
+        },
+        "position": 2
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Fresh Daily Pastries"
+        },
+        "position": 3
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Corporate Catering"
+        },
+        "position": 4
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Gluten-Free Options"
+        },
+        "position": 5
+      }
+    ]
+  }
+}

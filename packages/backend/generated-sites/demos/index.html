@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enhanced Template Demos</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: white;
+      text-align: center;
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: rgba(255,255,255,0.8);
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 30px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      transition: transform 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-10px);
+    }
+    .card-header {
+      padding: 30px;
+      color: white;
+    }
+    .card-header.portfolio { background: linear-gradient(135deg, #0a0a0a, #1a1a2e); }
+    .card-header.business { background: linear-gradient(135deg, #1e40af, #3b82f6); }
+    .card-header.startup { background: linear-gradient(135deg, #7c3aed, #06b6d4); }
+    .card-type {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      opacity: 0.8;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 1.5rem;
+      margin-bottom: 5px;
+    }
+    .card-tagline {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    .card-body {
+      padding: 25px 30px;
+    }
+    .features {
+      list-style: none;
+      margin-bottom: 20px;
+    }
+    .features li {
+      padding: 8px 0;
+      color: #555;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .features li::before {
+      content: '✓';
+      color: #10b981;
+      font-weight: bold;
+    }
+    .card-link {
+      display: block;
+      text-align: center;
+      background: #1a1a2e;
+      color: white;
+      padding: 15px;
+      text-decoration: none;
+      font-weight: 600;
+      transition: background 0.3s;
+    }
+    .card-link:hover {
+      background: #2d2d4a;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎨 Enhanced Template Demos</h1>
+    <p class="subtitle">Click any card to view the full website with GSAP animations</p>
+    
+    <div class="cards">
+      <div class="card">
+        <div class="card-header portfolio">
+          <div class="card-type">Portfolio Template</div>
+          <div class="card-title">Pixel & Frame Studio</div>
+          <div class="card-tagline">Digital Design Agency</div>
+        </div>
+        <div class="card-body">
+          <ul class="features">
+            <li>Dark mode theme</li>
+            <li>Counter preloader (0-100%)</li>
+            <li>Dramatic text reveal animations</li>
+            <li>High-intensity GSAP effects</li>
+            <li>Creative typography</li>
+          </ul>
+        </div>
+        <a href="portfolio/index.html" class="card-link">View Portfolio Demo →</a>
+      </div>
+      
+      <div class="card">
+        <div class="card-header business">
+          <div class="card-type">Business Template</div>
+          <div class="card-title">Harrison & Cole Law</div>
+          <div class="card-tagline">Law Firm</div>
+        </div>
+        <div class="card-body">
+          <ul class="features">
+            <li>Light professional theme</li>
+            <li>Subtle fade preloader</li>
+            <li>Elegant split-image hero</li>
+            <li>Professional animations</li>
+            <li>Classic serif typography</li>
+          </ul>
+        </div>
+        <a href="business/index.html" class="card-link">View Business Demo →</a>
+      </div>
+      
+      <div class="card">
+        <div class="card-header startup">
+          <div class="card-type">Startup Template</div>
+          <div class="card-title">NexusFlow</div>
+          <div class="card-tagline">SaaS Platform</div>
+        </div>
+        <div class="card-body">
+          <ul class="features">
+            <li>Modern light theme</li>
+            <li>Progress bar preloader</li>
+            <li>GSAP reveal hero</li>
+            <li>Moderate animations</li>
+            <li>Modern sans-serif fonts</li>
+          </ul>
+        </div>
+        <a href="startup/index.html" class="card-link">View Startup Demo →</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

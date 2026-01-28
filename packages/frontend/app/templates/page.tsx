@@ -15,7 +15,9 @@ import {
   Rocket,
   Users,
   Zap,
-  Monitor
+  Monitor,
+  Crown,
+  Star
 } from 'lucide-react';
 
 interface Template {
@@ -30,6 +32,16 @@ interface Template {
 }
 
 const templates: Template[] = [
+  {
+    id: 'premium-gsap',
+    name: 'Premium Animated',
+    description: 'Stunning animations, preloader effects, and scroll-triggered reveals that captivate visitors',
+    features: ['GSAP Animations', 'Preloader Effects', 'Scroll Reveals', 'Premium Interactions'],
+    bestFor: 'Premium Brands, Agencies, High-End Services',
+    gradient: 'from-amber-500 via-orange-500 to-rose-600',
+    icon: Crown,
+    popular: true,
+  },
   {
     id: 'minimal-portfolio',
     name: 'Minimal Portfolio',
@@ -47,7 +59,6 @@ const templates: Template[] = [
     bestFor: 'Agencies, Consultants, SMBs',
     gradient: 'from-primary-500 via-primary-600 to-indigo-700',
     icon: Briefcase,
-    popular: true,
   },
   {
     id: 'startup-bold',
@@ -124,7 +135,7 @@ export default function TemplatesPage() {
 
         {/* Template Grid */}
         <motion.div 
-          className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16"
           initial="hidden"
           animate="visible"
           variants={staggerContainer}

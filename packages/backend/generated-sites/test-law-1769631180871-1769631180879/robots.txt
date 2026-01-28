@@ -1,0 +1,9 @@
+# robots.txt for Morrison & Associates
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://morrisonassociates.com/sitemap.xml
+
+# Crawl-delay (optional, be polite to crawlers)
+Crawl-delay: 1

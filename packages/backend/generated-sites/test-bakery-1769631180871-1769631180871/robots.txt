@@ -1,0 +1,9 @@
+# robots.txt for Sweet Dreams Bakery
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://sweetdreamsbakery.com/sitemap.xml
+
+# Crawl-delay (optional, be polite to crawlers)
+Crawl-delay: 1

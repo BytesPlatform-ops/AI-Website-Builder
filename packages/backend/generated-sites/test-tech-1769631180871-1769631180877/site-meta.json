@@ -1,0 +1,36 @@
+{
+  "businessName": "NexaCloud Solutions",
+  "industry": "technology",
+  "subCategory": "Technology",
+  "templateType": "startup",
+  "designTokens": {
+    "colors": {
+      "primary": "#6366f1",
+      "secondary": "#06b6d4",
+      "accent": "#10b981",
+      "background": "#0f172a",
+      "surface": "#1e293b",
+      "text": "#f1f5f9",
+      "textMuted": "#94a3b8"
+    },
+    "typography": {
+      "headingFont": "'Inter', -apple-system, sans-serif",
+      "bodyFont": "'Inter', -apple-system, sans-serif"
+    },
+    "style": {
+      "borderRadius": "rounded",
+      "shadowStyle": "dramatic",
+      "spacing": "comfortable",
+      "mood": "modern and innovative"
+    }
+  },
+  "sections": [
+    "hero",
+    "services",
+    "about",
+    "testimonials",
+    "contact"
+  ],
+  "generatedAt": "2026-01-28T20:13:00.878Z",
+  "version": "3.0-enhanced"
+}

@@ -1,0 +1,36 @@
+{
+  "businessName": "TestCo GSAP",
+  "industry": "consulting",
+  "subCategory": "Business Consulting",
+  "templateType": "business",
+  "designTokens": {
+    "colors": {
+      "primary": "#1e3a5f",
+      "secondary": "#2563eb",
+      "accent": "#10b981",
+      "background": "#f8fafc",
+      "surface": "#FFFFFF",
+      "text": "#0f172a",
+      "textMuted": "#64748b"
+    },
+    "typography": {
+      "headingFont": "'IBM Plex Sans', -apple-system, sans-serif",
+      "bodyFont": "'IBM Plex Sans', -apple-system, sans-serif"
+    },
+    "style": {
+      "borderRadius": "subtle",
+      "shadowStyle": "subtle",
+      "spacing": "spacious",
+      "mood": "professional and strategic"
+    }
+  },
+  "sections": [
+    "hero",
+    "services",
+    "about",
+    "testimonials",
+    "contact"
+  ],
+  "generatedAt": "2026-01-28T20:15:18.802Z",
+  "version": "3.0-enhanced"
+}

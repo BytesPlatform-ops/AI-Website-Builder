@@ -1,0 +1,37 @@
+{
+  "businessName": "Sweet Dreams Bakery",
+  "industry": "restaurant",
+  "subCategory": "Food & Dining",
+  "templateType": "startup",
+  "designTokens": {
+    "colors": {
+      "primary": "#e91e63",
+      "secondary": "#ff9800",
+      "accent": "#4caf50",
+      "background": "#FFF8F0",
+      "surface": "#FFFFFF",
+      "text": "#3D2914",
+      "textMuted": "#8B7355"
+    },
+    "typography": {
+      "headingFont": "'Playfair Display', Georgia, serif",
+      "bodyFont": "'Lato', -apple-system, sans-serif",
+      "accentFont": "'Sacramento', cursive"
+    },
+    "style": {
+      "borderRadius": "rounded",
+      "shadowStyle": "subtle",
+      "spacing": "comfortable",
+      "mood": "warm and inviting"
+    }
+  },
+  "sections": [
+    "hero",
+    "services",
+    "about",
+    "testimonials",
+    "contact"
+  ],
+  "generatedAt": "2026-01-28T19:48:17.303Z",
+  "version": "3.0-enhanced"
+}

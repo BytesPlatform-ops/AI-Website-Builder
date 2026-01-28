@@ -1,0 +1,59 @@
+{
+  "@context": "https://schema.org",
+  "@type": "LegalService",
+  "name": "Morrison & Associates",
+  "description": "Morrison & Associates is a premier law firm specializing in corporate law, litigation, and estate planning. Our experienced attorneys have successfully represented Fortune 500 companies and individuals alike.",
+  "url": "https://morrisonassociates.com",
+  "email": "mailto:contact@morrisonlaw.com",
+  "telephone": "(555) 789-1234",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "100 Legal Plaza, Suite 500, New York, NY 10001"
+  },
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Corporate & Business Law"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Civil Litigation"
+        },
+        "position": 2
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Estate Planning & Trusts"
+        },
+        "position": 3
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Real Estate Transactions"
+        },
+        "position": 4
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Employment Law"
+        },
+        "position": 5
+      }
+    ]
+  }
+}

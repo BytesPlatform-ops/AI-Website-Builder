@@ -31,12 +31,14 @@ import {
   Trash2,
   LayoutGrid,
   Eye,
-  EyeOff
+  EyeOff,
+  Crown
 } from 'lucide-react';
 import { generateSite, getSiteById } from '@/lib/api';
 import type { GenerateSiteRequest, Site } from '@/types/site.types';
 
 const TEMPLATES = [
+  { id: 'premium-gsap', name: 'Premium Animated', icon: Crown, gradient: 'from-amber-500 to-rose-600', premium: true },
   { id: 'minimal-portfolio', name: 'Minimal Portfolio', icon: Camera, gradient: 'from-slate-600 to-slate-800' },
   { id: 'modern-business', name: 'Modern Business', icon: Building2, gradient: 'from-primary-500 to-indigo-600' },
   { id: 'startup-bold', name: 'Startup Bold', icon: Rocket, gradient: 'from-secondary-500 to-pink-600' },

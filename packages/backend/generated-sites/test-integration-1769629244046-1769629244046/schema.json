@@ -1,0 +1,51 @@
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "name": "TechVision Studios",
+  "description": "We help startups and enterprises build cutting-edge software solutions with AI, cloud, and modern development practices.",
+  "url": "https://techvisionstudios.com",
+  "email": "mailto:hello@techvision.io",
+  "telephone": "+1 (555) 123-4567",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "123 Innovation Drive, San Francisco, CA"
+  },
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "AI & Machine Learning Solutions"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Cloud Architecture & DevOps"
+        },
+        "position": 2
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Custom Software Development"
+        },
+        "position": 3
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Digital Transformation Consulting"
+        },
+        "position": 4
+      }
+    ]
+  }
+}

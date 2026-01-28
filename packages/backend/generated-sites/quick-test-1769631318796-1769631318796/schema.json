@@ -1,0 +1,30 @@
+{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "name": "TestCo GSAP",
+  "description": "A quick test to verify enhanced templates work.",
+  "url": "https://testcogsap.com",
+  "email": "mailto:test@test.com",
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Service One"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Service Two"
+        },
+        "position": 2
+      }
+    ]
+  }
+}

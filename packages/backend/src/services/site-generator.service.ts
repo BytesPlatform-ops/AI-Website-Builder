@@ -6,6 +6,7 @@ import { AppError } from '@utils/error.utils';
 import { logger } from '@utils/logger.utils';
 import { industryAnalyzerService, IndustryAnalysis } from './industry-analyzer.service';
 import { premiumTemplateService, SectionData } from './premium-template.service';
+import { enhancedTemplateService, EnhancedSectionData, detectTemplateType, TemplateType } from './enhanced-template.service';
 import { stockImageService, StockImage } from './stock-image.service';
 import { aiWebsiteContentService, GeneratedContent } from './ai-content.service';
 
@@ -51,6 +52,8 @@ export interface SiteGeneratorInput {
     accent: string;
   };
   usePremiumGeneration?: boolean;  // Flag to use new AI-powered generation
+  useEnhancedTemplate?: boolean;   // Flag to use CodeGrid-style enhanced templates
+  templateType?: TemplateType;     // Optional: 'portfolio' | 'business' | 'startup'
 }
 
 export interface GeneratedSite {
@@ -104,6 +107,8 @@ class SiteGeneratorService {
       templateId: input.templateId,
       folderName,
       usePremiumGeneration: input.usePremiumGeneration ?? true,
+      useEnhancedTemplate: input.useEnhancedTemplate ?? false,
+      templateType: input.templateType,
     });
 
     try {
@@ -112,8 +117,12 @@ class SiteGeneratorService {
 
       let files: string[];
 
-      // Use premium generation by default (or when explicitly enabled)
-      if (input.usePremiumGeneration !== false) {
+      // Priority: Enhanced > Premium > Legacy
+      if (input.useEnhancedTemplate) {
+        // Use new CodeGrid-style enhanced templates with GSAP animations
+        files = await this.generateEnhancedSite(folderPath, input);
+      } else if (input.usePremiumGeneration !== false) {
+        // Use premium generation (default)
         files = await this.generatePremiumSite(folderPath, input);
       } else {
         // Fallback to legacy template-based generation
@@ -348,6 +357,207 @@ class SiteGeneratorService {
     };
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf-8');
     files.push('site-meta.json');
+
+    return files;
+  }
+
+  /**
+   * Generate enhanced website with CodeGrid-style animations and components
+   */
+  private async generateEnhancedSite(
+    folderPath: string,
+    input: SiteGeneratorInput
+  ): Promise<string[]> {
+    const files: string[] = [];
+
+    // Ensure services is always an array
+    const services = input.services || [];
+    
+    logger.info('Starting enhanced site generation with GSAP animations', {
+      businessName: input.businessName,
+      servicesCount: services.length,
+      templateType: input.templateType,
+    });
+
+    // Step 1: Analyze the business
+    const analysis = industryAnalyzerService.analyzeBusinessDescription(
+      input.businessName,
+      input.about || input.tagline || '',
+      services
+    );
+
+    // Detect or use provided template type
+    const templateType = input.templateType || detectTemplateType(analysis);
+
+    logger.info('Enhanced template type determined', {
+      industry: analysis.profile.industry,
+      templateType,
+    });
+
+    // Step 2: Override with user colors if provided
+    if (input.colors) {
+      analysis.designTokens = industryAnalyzerService.mergeWithUserColors(
+        analysis.designTokens,
+        input.colors
+      );
+    }
+
+    // Step 3: Generate AI content and stock images in parallel
+    const [aiContent, heroImage, testimonialImages] = await Promise.all([
+      aiWebsiteContentService.generateWebsiteContent(
+        {
+          businessName: input.businessName,
+          tagline: input.tagline,
+          about: input.about,
+          services: input.services,
+          industry: analysis.profile.industry,
+          tone: analysis.profile.tone,
+        },
+        analysis
+      ),
+      input.userImagePaths?.hero 
+        ? Promise.resolve(null) 
+        : stockImageService.getHeroImage(analysis.profile.industry),
+      stockImageService.getTestimonialImages(analysis.profile.industry, 3),
+    ]);
+
+    // Step 4: Prepare enhanced section data
+    // Use AI content for services with descriptions
+    const enhancedServices = aiContent.services?.items?.length > 0
+      ? aiContent.services.items.map(s => ({
+          name: s.title,
+          description: s.description,
+          icon: s.icon,
+        }))
+      : services.map(s => ({ name: s }));
+
+    // Use AI-generated tagline if user didn't provide one
+    const enhancedTagline = input.tagline || aiContent.hero?.headline || input.businessName;
+    
+    // Use AI-generated about if user didn't provide one
+    const enhancedAbout = input.about || aiContent.about?.paragraphs?.join('\n\n') || '';
+
+    const enhancedData: EnhancedSectionData = {
+      businessName: input.businessName,
+      tagline: enhancedTagline,
+      about: enhancedAbout,
+      services: enhancedServices,
+      contactInfo: {
+        email: input.contactInfo.email,
+        phone: input.contactInfo.phone,
+        address: input.contactInfo.address,
+        hours: input.contactInfo.hours,
+      },
+      logoUrl: input.logoFilePath ? `assets/images/logo${path.extname(input.logoFilePath)}` : undefined,
+      templateType,
+      socialLinks: input.socialLinks,
+      aiContent,
+      images: {
+        hero: input.userImagePaths?.hero 
+          ? `assets/images/hero${path.extname(input.userImagePaths.hero)}`
+          : heroImage?.url,
+        about: input.userImagePaths?.about
+          ? `assets/images/about${path.extname(input.userImagePaths.about)}`
+          : undefined,
+      },
+      colors: input.colors,
+      // Generate default testimonials from AI content or use placeholders
+      testimonials: aiContent.testimonials?.items?.slice(0, 3).map((t, i) => ({
+        quote: t.quote,
+        author: t.author,
+        role: t.role,
+        company: t.company,
+        avatar: testimonialImages[i]?.url,
+      })) || [],
+      // Use AI-generated stats or defaults
+      stats: aiContent.about?.stats || [
+        { value: '10+', label: 'Years Experience' },
+        { value: '500+', label: 'Happy Clients' },
+        { value: '99%', label: 'Satisfaction Rate' },
+      ],
+    };
+
+    // Step 5: Generate enhanced website
+    const { html, css, js } = enhancedTemplateService.generateWebsite(enhancedData, analysis);
+
+    // Write HTML file
+    const htmlPath = path.join(folderPath, 'index.html');
+    await fs.writeFile(htmlPath, html, 'utf-8');
+    files.push('index.html');
+    logger.debug('Generated enhanced index.html', { size: html.length });
+
+    // Write CSS file
+    const cssPath = path.join(folderPath, 'styles.css');
+    await fs.writeFile(cssPath, css, 'utf-8');
+    files.push('styles.css');
+    logger.debug('Generated enhanced styles.css', { size: css.length });
+
+    // Write JS file
+    const jsPath = path.join(folderPath, 'script.js');
+    await fs.writeFile(jsPath, js, 'utf-8');
+    files.push('script.js');
+    logger.debug('Generated enhanced script.js', { size: js.length });
+
+    // Copy logo if provided
+    if (input.logoFilePath) {
+      try {
+        const logoFileName = `logo${path.extname(input.logoFilePath)}`;
+        const logoDestPath = path.join(folderPath, 'assets', 'images', logoFileName);
+        await fs.copyFile(input.logoFilePath, logoDestPath);
+        files.push(`assets/images/${logoFileName}`);
+        
+        // Create favicon
+        const faviconPath = path.join(folderPath, 'favicon.ico');
+        await fs.copyFile(input.logoFilePath, faviconPath);
+        files.push('favicon.ico');
+      } catch (error) {
+        logger.warn('Failed to copy logo file', { error });
+      }
+    }
+
+    // Copy user images
+    if (input.userImagePaths) {
+      try {
+        if (input.userImagePaths.hero) {
+          const heroExt = path.extname(input.userImagePaths.hero);
+          const heroDestPath = path.join(folderPath, 'assets', 'images', `hero${heroExt}`);
+          await fs.copyFile(input.userImagePaths.hero, heroDestPath);
+          files.push(`assets/images/hero${heroExt}`);
+        }
+        if (input.userImagePaths.about) {
+          const aboutExt = path.extname(input.userImagePaths.about);
+          const aboutDestPath = path.join(folderPath, 'assets', 'images', `about${aboutExt}`);
+          await fs.copyFile(input.userImagePaths.about, aboutDestPath);
+          files.push(`assets/images/about${aboutExt}`);
+        }
+      } catch (error) {
+        logger.warn('Failed to copy user images', { error });
+      }
+    }
+
+    // Generate SEO files
+    const seoFiles = await this.generateSEOFiles(folderPath, input, analysis);
+    files.push(...seoFiles);
+
+    // Generate site metadata
+    const metadataPath = path.join(folderPath, 'site-meta.json');
+    const metadata = {
+      businessName: input.businessName,
+      industry: analysis.profile.industry,
+      subCategory: analysis.profile.subCategory,
+      templateType,
+      designTokens: analysis.designTokens,
+      sections: ['hero', 'services', 'about', 'testimonials', 'contact'],
+      generatedAt: new Date().toISOString(),
+      version: '3.0-enhanced',
+    };
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf-8');
+    files.push('site-meta.json');
+
+    logger.info('Enhanced site generation completed', {
+      templateType,
+      filesCount: files.length,
+    });
 
     return files;
   }

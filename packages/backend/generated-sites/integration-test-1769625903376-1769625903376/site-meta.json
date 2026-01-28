@@ -1,0 +1,36 @@
+{
+  "businessName": "NextWave Marketing",
+  "industry": "creative",
+  "subCategory": "Creative Services",
+  "templateType": "portfolio",
+  "designTokens": {
+    "colors": {
+      "primary": "#1a1a1a",
+      "secondary": "#404040",
+      "accent": "#ff3366",
+      "background": "#fafafa",
+      "surface": "#FFFFFF",
+      "text": "#1a1a1a",
+      "textMuted": "#737373"
+    },
+    "typography": {
+      "headingFont": "'Space Grotesk', -apple-system, sans-serif",
+      "bodyFont": "'DM Sans', -apple-system, sans-serif"
+    },
+    "style": {
+      "borderRadius": "none",
+      "shadowStyle": "none",
+      "spacing": "spacious",
+      "mood": "minimal and artistic"
+    }
+  },
+  "sections": [
+    "hero",
+    "services",
+    "about",
+    "testimonials",
+    "contact"
+  ],
+  "generatedAt": "2026-01-28T18:45:03.382Z",
+  "version": "3.0-enhanced"
+}

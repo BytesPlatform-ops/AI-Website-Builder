@@ -1,0 +1,9 @@
+# robots.txt for NextWave Marketing
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://nextwavemarketing.com/sitemap.xml
+
+# Crawl-delay (optional, be polite to crawlers)
+Crawl-delay: 1

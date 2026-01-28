@@ -1,0 +1,59 @@
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "name": "NexaCloud Solutions",
+  "description": "NexaCloud Solutions provides enterprise-grade cloud infrastructure for startups and growing businesses. Our platform offers 99.99% uptime, automatic scaling, and 24/7 expert support. Join over 500 companies who trust us with their critical applications.",
+  "url": "https://nexacloudsolutions.com",
+  "email": "mailto:sales@nexacloud.io",
+  "telephone": "1-800-NEXA-CLOUD",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "One Innovation Way, San Francisco, CA 94105"
+  },
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Cloud Hosting & Infrastructure"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "DevOps Automation"
+        },
+        "position": 2
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Kubernetes Management"
+        },
+        "position": 3
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Security & Compliance"
+        },
+        "position": 4
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "AI/ML Platform Services"
+        },
+        "position": 5
+      }
+    ]
+  }
+}
