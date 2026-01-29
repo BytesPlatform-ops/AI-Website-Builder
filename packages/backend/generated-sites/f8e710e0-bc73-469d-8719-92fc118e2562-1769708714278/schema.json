@@ -1,0 +1,39 @@
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "name": "Integration Test Corp",
+  "description": "We ensure seamless integration of color extraction, AI enhancement, and site generation through comprehensive testing.",
+  "url": "https://integrationtestcorp.com",
+  "email": "mailto:integration@test.com",
+  "telephone": "+1 (555) 123-4567",
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Web Development"
+        },
+        "position": 1
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Cloud Consulting"
+        },
+        "position": 2
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "DevOps"
+        },
+        "position": 3
+      }
+    ]
+  }
+}

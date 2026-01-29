@@ -58,7 +58,7 @@ describe('SiteGeneratorService', () => {
       expect(result.files).toContain('index.html');
       expect(result.files).toContain('css/styles.css');
       expect(result.files).toContain('js/scripts.js');
-      expect(result.files).toContain('config.json');
+      expect(result.files).toContain('site-meta.json');
     });
 
     it('should generate site with minimal-portfolio template', async () => {
@@ -89,6 +89,7 @@ describe('SiteGeneratorService', () => {
       const input = {
         ...mockInput,
         templateId: 'non-existent-template',
+        usePremiumGeneration: false,
       };
 
       await expect(siteGeneratorService.generateSite(input)).rejects.toThrow(
@@ -121,7 +122,7 @@ describe('SiteGeneratorService', () => {
     it('should include colors in generated site when provided', async () => {
       const result = await siteGeneratorService.generateSite(mockInput);
 
-      expect(result.files).toContain('config.json');
+      expect(result.files).toContain('site-meta.json');
       expect(result).toHaveProperty('timestamp');
     });
 
@@ -160,10 +161,10 @@ describe('SiteGeneratorService', () => {
       expect(result.files.length).toBeGreaterThan(0);
     });
 
-    it('should generate config.json with site metadata', async () => {
+    it('should generate site metadata file', async () => {
       const result = await siteGeneratorService.generateSite(mockInput);
 
-      expect(result.files).toContain('config.json');
+      expect(result.files).toContain('site-meta.json');
       expect(result).toHaveProperty('siteId', mockInput.siteId);
     });
   });

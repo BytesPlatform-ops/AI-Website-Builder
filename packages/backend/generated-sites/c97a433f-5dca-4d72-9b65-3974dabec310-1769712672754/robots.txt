@@ -1,0 +1,9 @@
+# robots.txt for Integration Test Corp
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://integrationtestcorp.com/sitemap.xml
+
+# Crawl-delay (optional, be polite to crawlers)
+Crawl-delay: 1

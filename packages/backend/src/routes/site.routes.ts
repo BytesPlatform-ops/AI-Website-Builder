@@ -41,6 +41,17 @@ router.post(
 );
 
 /**
+ * PATCH /api/site/:id
+ * Update site content and regenerate assets
+ */
+router.patch(
+  '/:id',
+  siteUploadFields,
+  handleUploadError,
+  asyncHandler(siteController.updateSite),
+);
+
+/**
  * GET /api/site
  * List all sites for authenticated user
  */

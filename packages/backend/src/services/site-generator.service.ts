@@ -297,37 +297,56 @@ class SiteGeneratorService {
     // Copy user-uploaded section images
     if (input.userImagePaths) {
       try {
+        // Ensure images directory exists
+        const imagesDir = path.join(folderPath, 'assets', 'images');
+        await fs.mkdir(imagesDir, { recursive: true });
+
         // Hero image
         if (input.userImagePaths.hero) {
           const heroExt = path.extname(input.userImagePaths.hero);
-          const heroDestPath = path.join(folderPath, 'assets', 'images', `hero${heroExt}`);
-          await fs.copyFile(input.userImagePaths.hero, heroDestPath);
-          files.push(`assets/images/hero${heroExt}`);
-          logger.debug('Copied user hero image');
+          const heroDestPath = path.join(imagesDir, `hero${heroExt}`);
+          try {
+            await fs.stat(input.userImagePaths.hero);
+            await fs.copyFile(input.userImagePaths.hero, heroDestPath);
+            files.push(`assets/images/hero${heroExt}`);
+            logger.debug('Copied user hero image', { source: input.userImagePaths.hero });
+          } catch (copyError) {
+            logger.warn('Failed to copy hero image', { path: input.userImagePaths.hero });
+          }
         }
 
         // About image
         if (input.userImagePaths.about) {
           const aboutExt = path.extname(input.userImagePaths.about);
-          const aboutDestPath = path.join(folderPath, 'assets', 'images', `about${aboutExt}`);
-          await fs.copyFile(input.userImagePaths.about, aboutDestPath);
-          files.push(`assets/images/about${aboutExt}`);
-          logger.debug('Copied user about image');
+          const aboutDestPath = path.join(imagesDir, `about${aboutExt}`);
+          try {
+            await fs.stat(input.userImagePaths.about);
+            await fs.copyFile(input.userImagePaths.about, aboutDestPath);
+            files.push(`assets/images/about${aboutExt}`);
+            logger.debug('Copied user about image', { source: input.userImagePaths.about });
+          } catch (copyError) {
+            logger.warn('Failed to copy about image', { path: input.userImagePaths.about });
+          }
         }
 
         // Gallery images
-        if (input.userImagePaths.gallery) {
+        if (input.userImagePaths.gallery && input.userImagePaths.gallery.length > 0) {
           for (let i = 0; i < input.userImagePaths.gallery.length; i++) {
             const galleryPath = input.userImagePaths.gallery[i];
             const galleryExt = path.extname(galleryPath);
-            const galleryDestPath = path.join(folderPath, 'assets', 'images', `gallery-${i + 1}${galleryExt}`);
-            await fs.copyFile(galleryPath, galleryDestPath);
-            files.push(`assets/images/gallery-${i + 1}${galleryExt}`);
+            const galleryDestPath = path.join(imagesDir, `gallery-${i + 1}${galleryExt}`);
+            try {
+              await fs.stat(galleryPath);
+              await fs.copyFile(galleryPath, galleryDestPath);
+              files.push(`assets/images/gallery-${i + 1}${galleryExt}`);
+              logger.debug('Copied gallery image', { index: i });
+            } catch (copyError) {
+              logger.warn('Failed to copy gallery image', { index: i, path: galleryPath });
+            }
           }
-          logger.debug('Copied user gallery images', { count: input.userImagePaths.gallery.length });
         }
       } catch (error) {
-        logger.warn('Failed to copy user images', { error });
+        logger.error('Failed to copy user images', { error: error instanceof Error ? error.message : 'Unknown' });
       }
     }
 

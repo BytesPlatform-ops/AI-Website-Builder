@@ -387,8 +387,8 @@ function generateHeroSection(data: SectionData, analysis: IndustryAnalysis): str
   // Priority: user-uploaded image > stock image > gradient
   const userHeroImage = data.userImages?.hero;
   const stockHeroImage = data.stockImages?.hero;
-  const hasImage = userHeroImage || stockHeroImage;
   const imageUrl = userHeroImage || stockHeroImage?.url;
+  const hasImage = Boolean(imageUrl);
   
   // Generate layout-specific hero
   switch (layout) {

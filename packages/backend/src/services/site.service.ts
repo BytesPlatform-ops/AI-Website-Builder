@@ -12,8 +12,11 @@ import type {
 import { aiContentService } from '@services/ai.service';
 import { colorService } from '@services/color.service';
 import { siteGeneratorService } from '@services/site-generator.service';
+import { netlifyDeploymentService } from '@services/netlify-deployment.service';
+import { vercelDeploymentService } from '@services/vercel-deployment.service';
 import { siteRepository } from '@repositories/site.repository';
 import { logger } from '@utils/logger.utils';
+import { AppError } from '@utils/error.utils';
 
 /**
  * Site generation service
@@ -194,6 +197,152 @@ export class SiteService {
   }
 
   /**
+   * Update an existing site and regenerate assets
+   */
+  async updateSite(
+    siteId: string,
+    data: GenerateSiteRequest,
+    logoFile?: Express.Multer.File,
+    sectionImages?: {
+      hero?: Express.Multer.File;
+      about?: Express.Multer.File;
+      gallery?: Express.Multer.File[];
+    },
+    themeOverride?: {
+      primaryColor?: string;
+      secondaryColor?: string;
+      accentColor?: string;
+    },
+  ): Promise<GeneratedSiteData> {
+    logger.info('Starting site update workflow', {
+      siteId,
+      businessName: data.businessName,
+      hasLogo: !!logoFile,
+    });
+
+    const existing = await siteRepository.getSiteById(siteId);
+
+    let existingTheme: { primary?: string; secondary?: string; accent?: string } | undefined;
+    if (existing.theme) {
+      try {
+        existingTheme = JSON.parse(existing.theme as string);
+      } catch {
+        existingTheme = undefined;
+      }
+    }
+
+    let logo: LogoFile | undefined;
+    let extractedColors:
+      | { primary: string; secondary: string; accent: string }
+      | undefined;
+
+    if (logoFile) {
+      logo = await this.processLogo(logoFile);
+
+      try {
+        const palette = await colorService.extractPalette(logo.path);
+        extractedColors = {
+          primary: palette.primary,
+          secondary: palette.secondary,
+          accent: palette.accent,
+        };
+      } catch (colorError) {
+        logger.warn('Color extraction failed during update, using provided theme', {
+          siteId,
+          error: colorError instanceof Error ? colorError.message : 'Unknown error',
+        });
+      }
+    }
+
+    const mergedTheme = {
+      primary: themeOverride?.primaryColor || existingTheme?.primary || extractedColors?.primary || '#3B82F6',
+      secondary: themeOverride?.secondaryColor || existingTheme?.secondary || extractedColors?.secondary || '#10B981',
+      accent: themeOverride?.accentColor || existingTheme?.accent || extractedColors?.accent || '#F59E0B',
+    };
+
+    // Prepare section image paths
+    const userImagePaths: {
+      hero?: string;
+      about?: string;
+      gallery?: string[];
+    } = {};
+
+    if (sectionImages?.hero) {
+      userImagePaths.hero = sectionImages.hero.path;
+    }
+    if (sectionImages?.about) {
+      userImagePaths.about = sectionImages.about.path;
+    }
+    if (sectionImages?.gallery && sectionImages.gallery.length > 0) {
+      userImagePaths.gallery = sectionImages.gallery.map((f) => f.path);
+    }
+
+    const generatedSite = await siteGeneratorService.generateSite({
+      siteId,
+      businessName: data.businessName,
+      tagline: data.tagline,
+      about: data.about,
+      services: data.services,
+      contactInfo: data.contactInfo,
+      socialLinks: data.socialLinks,
+      sectionVisibility: data.sectionVisibility,
+      templateId: data.templateId || existing.templateId,
+      logoFilePath: logo?.path,
+      userImagePaths: Object.keys(userImagePaths).length > 0 ? userImagePaths : undefined,
+      colors: {
+        primary: mergedTheme.primary,
+        secondary: mergedTheme.secondary,
+        accent: mergedTheme.accent,
+      },
+    });
+
+    const themeToSave = {
+      primaryColor: mergedTheme.primary,
+      secondaryColor: mergedTheme.secondary,
+      accentColor: mergedTheme.accent,
+    };
+
+    const siteData: GeneratedSiteData = {
+      siteId,
+      businessName: data.businessName,
+      tagline: data.tagline,
+      about: data.about,
+      services: data.services,
+      contactInfo: data.contactInfo,
+      logo,
+      theme: themeToSave,
+      status: 'ready',
+      createdAt: new Date().toISOString(),
+      templateId: data.templateId || existing.templateId,
+      folderPath: generatedSite.folderPath,
+    };
+
+    await siteRepository.updateSite(siteId, {
+      businessName: siteData.businessName,
+      tagline: siteData.tagline,
+      about: siteData.about,
+      services: siteData.services,
+      contactInfo: siteData.contactInfo,
+      templateId: siteData.templateId || existing.templateId,
+      theme:
+        siteData.theme &&
+        siteData.theme.primaryColor &&
+        siteData.theme.secondaryColor &&
+        siteData.theme.accentColor
+          ? {
+              primary: siteData.theme.primaryColor,
+              secondary: siteData.theme.secondaryColor,
+              accent: siteData.theme.accentColor,
+            }
+          : undefined,
+      folderPath: siteData.folderPath,
+      status: siteData.status,
+    });
+
+    return siteData;
+  }
+
+  /**
    * Process uploaded logo file
    */
   private async processLogo(file: Express.Multer.File): Promise<LogoFile> {
@@ -324,7 +473,6 @@ export class SiteService {
 
   /**
    * Deploy site to hosting provider
-   * Placeholder for future implementation
    */
   async deploySite(
     siteId: string,
@@ -332,13 +480,63 @@ export class SiteService {
   ): Promise<string> {
     logger.info('Deploying site', { siteId, provider });
 
-    // TODO: Implement deployment
-    // - Generate static files
-    // - Deploy to provider
-    // - Configure DNS
-    // - Return deployment URL
+    try {
+      const site = await siteRepository.getSiteById(siteId);
 
-    return `https://${siteId}.example.com`;
+      if (!site) {
+        throw new AppError(404, `Site with ID ${siteId} not found`);
+      }
+
+      if (!site.folderPath) {
+        throw new AppError(400, 'Site has not been generated yet. Please generate the site first.');
+      }
+
+      await siteRepository.updateSite(siteId, { status: 'deploying' });
+
+      try {
+        let deploymentUrl: string;
+
+        if (provider === 'netlify') {
+          logger.debug('Starting Netlify deployment', { siteId, folderPath: site.folderPath });
+          const deployed = await netlifyDeploymentService.deploySite(
+            site.folderPath,
+            siteId,
+          );
+          deploymentUrl = deployed.url;
+          logger.info('Netlify deployment successful', { siteId, deploymentUrl });
+        } else if (provider === 'vercel') {
+          logger.debug('Starting Vercel deployment', { siteId, folderPath: site.folderPath });
+          const deployed = await vercelDeploymentService.deploySite(
+            site.folderPath,
+            siteId,
+          );
+          deploymentUrl = deployed.url;
+          logger.info('Vercel deployment successful', { siteId, deploymentUrl });
+        } else {
+          throw new AppError(400, `Unsupported deployment provider: ${provider}`);
+        }
+
+        await siteRepository.updateSite(siteId, {
+          deploymentUrl,
+          status: 'deployed',
+        });
+
+        logger.info('Site deployment completed', { siteId, provider, deploymentUrl });
+        return deploymentUrl;
+      } catch (deployError) {
+        const errorMessage = deployError instanceof Error ? deployError.message : 'Unknown deployment error';
+        logger.error('Deployment service error', {
+          siteId,
+          provider,
+          error: errorMessage,
+        });
+        await siteRepository.updateSite(siteId, { status: 'failed' });
+        throw deployError;
+      }
+    } catch (error) {
+      logger.error('Site deployment workflow failed', error, { siteId, provider });
+      throw error;
+    }
   }
 }
 

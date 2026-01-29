@@ -43,9 +43,9 @@ export interface LogoFile {
 }
 
 export interface SiteTheme {
-  primaryColor: string;
-  secondaryColor: string;
-  accentColor: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
 }
 
 export interface Site {
@@ -74,6 +74,10 @@ export interface GenerateSiteRequest {
   socialLinks?: SocialLinks;
   sectionVisibility?: SectionVisibility;
   templateId?: string;
+}
+
+export interface UpdateSiteRequest extends GenerateSiteRequest {
+  theme?: SiteTheme;
 }
 
 export interface GenerateSiteResponse {

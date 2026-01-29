@@ -1,0 +1,38 @@
+{
+  "businessName": "Integration Test Corp",
+  "industry": "technology",
+  "subCategory": "Technology",
+  "designTokens": {
+    "colors": {
+      "primary": "#6366f1",
+      "secondary": "#8b5cf6",
+      "accent": "#06b6d4",
+      "background": "#0f172a",
+      "surface": "#1e293b",
+      "text": "#f1f5f9",
+      "textMuted": "#94a3b8"
+    },
+    "typography": {
+      "headingFont": "'Inter', -apple-system, sans-serif",
+      "bodyFont": "'Inter', -apple-system, sans-serif"
+    },
+    "style": {
+      "borderRadius": "rounded",
+      "shadowStyle": "dramatic",
+      "spacing": "comfortable",
+      "mood": "modern and innovative"
+    }
+  },
+  "sections": [
+    "hero",
+    "features",
+    "how-it-works",
+    "pricing",
+    "testimonials",
+    "integrations",
+    "cta",
+    "footer"
+  ],
+  "generatedAt": "2026-01-29T18:51:12.756Z",
+  "version": "2.0-premium"
+}

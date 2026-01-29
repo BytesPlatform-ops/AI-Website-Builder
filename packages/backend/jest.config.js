@@ -27,8 +27,11 @@ module.exports = {
     '^@models/(.*)$': '<rootDir>/src/models/$1',
     '^@services/(.*)$': '<rootDir>/src/services/$1',
     '^@controllers/(.*)$': '<rootDir>/src/controllers/$1',
+    '^@repositories/(.*)$': '<rootDir>/src/repositories/$1',
     '^@middleware/(.*)$': '<rootDir>/src/middleware/$1',
     '^@utils/(.*)$': '<rootDir>/src/utils/$1',
+    '^@lib/(.*)$': '<rootDir>/src/lib/$1',
+    '^@shared/(.*)$': '<rootDir>/../shared/$1',
   },
   testTimeout: 10000,
 };

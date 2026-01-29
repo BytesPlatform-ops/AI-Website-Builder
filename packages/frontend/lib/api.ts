@@ -9,6 +9,7 @@ import type {
   GenerateSiteResponse,
   GetSiteResponse,
   ListSitesResponse,
+  UpdateSiteRequest,
 } from '@/types/site.types';
 
 export const API_BASE_URL =
@@ -126,6 +127,79 @@ export async function listSites(params?: {
     params,
   });
   return response.data;
+}
+
+/**
+ * Update an existing site (regenerates assets)
+ */
+export async function updateSite(
+  id: string,
+  data: UpdateSiteRequest,
+  logoFile?: File,
+  sectionImages?: {
+    hero?: File;
+    about?: File;
+    gallery?: File[];
+  },
+): Promise<GenerateSiteResponse> {
+  const formData = new FormData();
+  formData.append('businessName', data.businessName);
+  formData.append('tagline', data.tagline);
+  formData.append('about', data.about);
+  formData.append('services', JSON.stringify(data.services));
+  formData.append('contactInfo', JSON.stringify(data.contactInfo));
+
+  if (data.templateId) {
+    formData.append('templateId', data.templateId);
+  }
+
+  if (data.socialLinks) {
+    formData.append('socialLinks', JSON.stringify(data.socialLinks));
+  }
+
+  if (data.sectionVisibility) {
+    formData.append('sectionVisibility', JSON.stringify(data.sectionVisibility));
+  }
+
+  if (data.theme) {
+    formData.append('theme', JSON.stringify(data.theme));
+  }
+
+  if (logoFile) {
+    formData.append('logo', logoFile);
+  }
+
+  if (sectionImages?.hero) {
+    formData.append('heroImage', sectionImages.hero);
+  }
+  if (sectionImages?.about) {
+    formData.append('aboutImage', sectionImages.about);
+  }
+  if (sectionImages?.gallery) {
+    sectionImages.gallery.forEach((file, index) => {
+      formData.append(`galleryImage${index}`, file);
+    });
+    formData.append('galleryImageCount', String(sectionImages.gallery.length));
+  }
+
+  const response = await api.patch<GenerateSiteResponse>(`/api/site/${id}`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+
+  return response.data;
+}
+
+/**
+ * Deploy site to hosting provider
+ */
+export async function deploySite(
+  id: string,
+  provider: 'netlify' | 'vercel',
+): Promise<{ deploymentUrl: string }>{
+  const response = await api.post(`/api/site/${id}/deploy`, { provider });
+  return response.data?.data;
 }
 
 export default api;

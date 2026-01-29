@@ -22,8 +22,8 @@ import {
   Maximize2,
   Monitor
 } from 'lucide-react';
-import { getSiteById, API_BASE_URL } from '@/lib/api';
-import type { Site } from '@/types/site.types';
+import { getSiteById, API_BASE_URL, updateSite, deploySite } from '@/lib/api';
+import type { Site, SiteTheme } from '@/types/site.types';
 import Link from 'next/link';
 
 const fadeInUp = {
@@ -40,6 +40,31 @@ export default function SitePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeploying, setIsDeploying] = useState(false);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [editForm, setEditForm] = useState({
+    businessName: '',
+    tagline: '',
+    about: '',
+    services: '',
+    email: '',
+    phone: '',
+    address: '',
+    hours: '',
+  });
+  const [editTheme, setEditTheme] = useState<SiteTheme>({
+    primaryColor: '#3B82F6',
+    secondaryColor: '#10B981',
+    accentColor: '#F59E0B',
+  });
+  const [editImages, setEditImages] = useState<{
+    logo?: File;
+    hero?: File;
+    about?: File;
+    gallery?: File[];
+  }>({});
 
   useEffect(() => {
     async function fetchSite() {
@@ -58,6 +83,99 @@ export default function SitePage() {
       fetchSite();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (!site) return;
+
+    setEditForm({
+      businessName: site.businessName || '',
+      tagline: site.tagline || '',
+      about: site.about || '',
+      services: Array.isArray(site.services) ? site.services.join(', ') : '',
+      email: site.contactInfo?.email || '',
+      phone: site.contactInfo?.phone || '',
+      address: site.contactInfo?.address || '',
+      hours: site.contactInfo?.hours || '',
+    });
+
+    setEditTheme({
+      primaryColor: site.theme?.primaryColor || '#3B82F6',
+      secondaryColor: site.theme?.secondaryColor || '#10B981',
+      accentColor: site.theme?.accentColor || '#F59E0B',
+    });
+  }, [site]);
+
+  const handleEditChange = (field: keyof typeof editForm, value: string) => {
+    setEditForm((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleUpdateSite = async () => {
+    if (!site) return;
+
+    try {
+      setIsSaving(true);
+
+      const services = editForm.services
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const payload = {
+        businessName: editForm.businessName,
+        tagline: editForm.tagline,
+        about: editForm.about,
+        services,
+        contactInfo: {
+          email: editForm.email,
+          phone: editForm.phone || undefined,
+          address: editForm.address || undefined,
+          hours: editForm.hours || undefined,
+        },
+        templateId: site.templateId,
+        socialLinks: site.socialLinks,
+        sectionVisibility: undefined,
+        theme: editTheme,
+      };
+
+      await updateSite(
+        site.id,
+        payload,
+        editImages.logo,
+        {
+          hero: editImages.hero,
+          about: editImages.about,
+          gallery: editImages.gallery,
+        },
+      );
+
+      const refreshed = await getSiteById(site.id);
+      setSite(refreshed.data);
+      setPreviewKey((prev) => prev + 1);
+      setIsEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update site');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeploy = async (provider: 'netlify' | 'vercel') => {
+    if (!site) return;
+
+    try {
+      setIsDeploying(true);
+      await deploySite(site.id, provider);
+      const refreshed = await getSiteById(site.id);
+      setSite(refreshed.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to deploy site');
+    } finally {
+      setIsDeploying(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -132,7 +250,7 @@ export default function SitePage() {
             </button>
           </div>
           <iframe
-            src={`${API_BASE_URL}/preview/${id}`}
+            src={`${API_BASE_URL}/preview/${id}/?v=${previewKey}`}
             title="Site Preview"
             className="w-full h-full border-none"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
@@ -181,6 +299,13 @@ export default function SitePage() {
 
                 {/* Right - Actions */}
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => setIsEditing((prev) => !prev)}
+                    className="btn-secondary hidden sm:inline-flex"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    {isEditing ? 'Close Editor' : 'Quick Edit'}
+                  </button>
                   <Link
                     href={`/generate?edit=${id}`}
                     className="btn-secondary hidden sm:inline-flex"
@@ -205,6 +330,20 @@ export default function SitePage() {
                       <ExternalLink className="w-4 h-4" />
                       Visit Site
                     </a>
+                  )}
+                  {!site.deploymentUrl && (
+                    <button
+                      onClick={() => handleDeploy('netlify')}
+                      className="btn-primary hidden sm:inline-flex"
+                      disabled={isDeploying}
+                    >
+                      {isDeploying ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Globe className="w-4 h-4" />
+                      )}
+                      Publish (Netlify)
+                    </button>
                   )}
                 </div>
               </div>
@@ -243,7 +382,7 @@ export default function SitePage() {
                         <Maximize2 className="w-4 h-4 text-gray-600" />
                       </button>
                       <a
-                        href={`${API_BASE_URL}/preview/${id}`}
+                        href={`${API_BASE_URL}/preview/${id}/`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-2 rounded-lg hover:bg-gray-200 transition-colors"
@@ -258,7 +397,7 @@ export default function SitePage() {
                   <div className="relative bg-gray-100">
                     {site.folderPath ? (
                       <iframe
-                        src={`${API_BASE_URL}/preview/${id}`}
+                        src={`${API_BASE_URL}/preview/${id}/?v=${previewKey}`}
                         title="Site Preview"
                         className="w-full h-[700px] border-none"
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
@@ -291,6 +430,151 @@ export default function SitePage() {
                 variants={fadeInUp}
                 transition={{ delay: 0.1 }}
               >
+                {isEditing && (
+                  <div className="card p-6 border-primary-200 bg-primary-50/40">
+                    <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <Edit3 className="w-4 h-4 text-primary-500" />
+                      Quick Editor
+                    </h3>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Business Name</label>
+                        <input
+                          value={editForm.businessName}
+                          onChange={(e) => handleEditChange('businessName', e.target.value)}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Tagline</label>
+                        <input
+                          value={editForm.tagline}
+                          onChange={(e) => handleEditChange('tagline', e.target.value)}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">About</label>
+                        <textarea
+                          value={editForm.about}
+                          onChange={(e) => handleEditChange('about', e.target.value)}
+                          rows={3}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Services (comma separated)</label>
+                        <input
+                          value={editForm.services}
+                          onChange={(e) => handleEditChange('services', e.target.value)}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Email</label>
+                          <input
+                            value={editForm.email}
+                            onChange={(e) => handleEditChange('email', e.target.value)}
+                            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Phone</label>
+                          <input
+                            value={editForm.phone}
+                            onChange={(e) => handleEditChange('phone', e.target.value)}
+                            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Address</label>
+                        <input
+                          value={editForm.address}
+                          onChange={(e) => handleEditChange('address', e.target.value)}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Hours</label>
+                        <input
+                          value={editForm.hours}
+                          onChange={(e) => handleEditChange('hours', e.target.value)}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-2">Brand Colors</label>
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="color"
+                            value={editTheme.primaryColor || '#3B82F6'}
+                            onChange={(e) => setEditTheme((prev) => ({ ...prev, primaryColor: e.target.value }))}
+                            className="h-10 w-full rounded-lg border border-gray-200"
+                          />
+                          <input
+                            type="color"
+                            value={editTheme.secondaryColor || '#10B981'}
+                            onChange={(e) => setEditTheme((prev) => ({ ...prev, secondaryColor: e.target.value }))}
+                            className="h-10 w-full rounded-lg border border-gray-200"
+                          />
+                          <input
+                            type="color"
+                            value={editTheme.accentColor || '#F59E0B'}
+                            onChange={(e) => setEditTheme((prev) => ({ ...prev, accentColor: e.target.value }))}
+                            className="h-10 w-full rounded-lg border border-gray-200"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-xs font-medium text-gray-600">Images (optional)</label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setEditImages((prev) => ({ ...prev, logo: e.target.files?.[0] }))}
+                          className="block w-full text-xs"
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setEditImages((prev) => ({ ...prev, hero: e.target.files?.[0] }))}
+                          className="block w-full text-xs"
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setEditImages((prev) => ({ ...prev, about: e.target.files?.[0] }))}
+                          className="block w-full text-xs"
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => setEditImages((prev) => ({ ...prev, gallery: e.target.files ? Array.from(e.target.files) : undefined }))}
+                          className="block w-full text-xs"
+                        />
+                      </div>
+                      <button
+                        onClick={handleUpdateSite}
+                        className="btn-primary w-full justify-center"
+                        disabled={isSaving}
+                      >
+                        {isSaving ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="w-4 h-4" />
+                            Save & Refresh Preview
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {/* Basic Info */}
                 <div className="card p-6">
                   <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -459,8 +743,45 @@ export default function SitePage() {
                   </div>
                 )}
 
+                {!site.deploymentUrl && (
+                  <div className="card p-6">
+                    <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-gray-400" />
+                      Publish
+                    </h3>
+                    <div className="space-y-2">
+                      <button
+                        onClick={() => handleDeploy('netlify')}
+                        className="btn-primary w-full justify-center"
+                        disabled={isDeploying}
+                      >
+                        {isDeploying ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Globe className="w-4 h-4" />
+                        )}
+                        Publish to Netlify
+                      </button>
+                      <button
+                        onClick={() => handleDeploy('vercel')}
+                        className="btn-outline w-full justify-center"
+                        disabled={isDeploying}
+                      >
+                        Publish to Vercel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Mobile Actions */}
                 <div className="sm:hidden space-y-2">
+                  <button
+                    onClick={() => setIsEditing((prev) => !prev)}
+                    className="btn-secondary w-full justify-center"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    {isEditing ? 'Close Editor' : 'Quick Edit'}
+                  </button>
                   <Link
                     href={`/generate?edit=${id}`}
                     className="btn-secondary w-full justify-center"
@@ -475,6 +796,20 @@ export default function SitePage() {
                     <RefreshCw className="w-4 h-4" />
                     Regenerate
                   </button>
+                  {!site.deploymentUrl && (
+                    <button
+                      onClick={() => handleDeploy('netlify')}
+                      className="btn-primary w-full justify-center"
+                      disabled={isDeploying}
+                    >
+                      {isDeploying ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Globe className="w-4 h-4" />
+                      )}
+                      Publish (Netlify)
+                    </button>
+                  )}
                 </div>
               </motion.div>
             </div>
