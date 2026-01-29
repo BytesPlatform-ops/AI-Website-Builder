@@ -109,17 +109,36 @@ const INDUSTRY_PROMPTS: Record<string, string> = {
 
 class AIContentService {
   private openai: OpenAI | null = null;
-  private readonly DEFAULT_MODEL = 'gpt-4o-mini';
+  private readonly DEFAULT_MODEL = 'gpt-4';
+  private readonly FALLBACK_MODEL = 'gpt-4o-mini';
+  private activeModel: string;
 
   constructor() {
     const apiKey = process.env.OPENAI_API_KEY;
     
     if (apiKey && !apiKey.includes('your-') && apiKey.length > 20) {
       this.openai = new OpenAI({ apiKey });
-      logger.info('AI content service initialized with OpenAI');
+      this.activeModel = process.env.OPENAI_MODEL || this.DEFAULT_MODEL;
+      logger.info('AI content service initialized with OpenAI', { model: this.activeModel });
     } else {
       logger.warn('OpenAI API key not configured - using template content');
+      this.activeModel = this.FALLBACK_MODEL;
     }
+  }
+
+  /**
+   * Set the AI model to use
+   */
+  setModel(model: string): void {
+    this.activeModel = model;
+    logger.info('AI model changed', { model: this.activeModel });
+  }
+
+  /**
+   * Get the current active model
+   */
+  getModel(): string {
+    return this.activeModel;
   }
 
   /**
@@ -214,7 +233,7 @@ Make the content specific to ${input.businessName}, not generic. Use their actua
 Return ONLY valid JSON, no markdown formatting or code blocks.`;
 
       const response = await this.openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || this.DEFAULT_MODEL,
+        model: this.activeModel,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
@@ -267,7 +286,7 @@ Return ONLY valid JSON, no markdown formatting or code blocks.`;
 
     try {
       const response = await this.openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || this.DEFAULT_MODEL,
+        model: this.activeModel,
         messages: [
           { role: 'system', content: `${industryPrompt}\nBusiness: ${input.businessName}` },
           { role: 'user', content: `${sectionPrompts[section]} Return JSON only.` },

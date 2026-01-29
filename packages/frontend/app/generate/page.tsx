@@ -84,6 +84,10 @@ function GeneratePageContent() {
     linkedin: '',
     youtube: '',
   });
+  
+  // Industry selection state
+  const [selectedIndustry, setSelectedIndustry] = useState<string>('');
+  const [selectedSubIndustry, setSelectedSubIndustry] = useState<string>('');
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [sectionImages, setSectionImages] = useState<{
@@ -347,6 +351,171 @@ function GeneratePageContent() {
                   </Link>
                 )}
               </motion.div>
+
+              {/* Industry Selection */}
+              <motion.div variants={fadeInUp}>
+                <label htmlFor="industry" className="label flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-gray-400" />
+                  Your Industry
+                </label>
+                <p className="text-sm text-gray-500 mb-3">
+                  Help us customize the design and content for your specific industry
+                </p>
+                <select
+                  id="industry"
+                  value={selectedIndustry}
+                  onChange={(e) => {
+                    setSelectedIndustry(e.target.value);
+                    setSelectedSubIndustry(''); // Reset sub-industry when industry changes
+                  }}
+                  className="input"
+                >
+                  <option value="">Auto-detect from description</option>
+                  <option value="professional-services">Professional Services</option>
+                  <option value="creative">Creative & Design</option>
+                  <option value="technology">Technology & Software</option>
+                  <option value="health-wellness">Health & Wellness</option>
+                  <option value="food-beverage">Food & Beverage</option>
+                  <option value="ecommerce">E-commerce & Retail</option>
+                  <option value="education">Education & Training</option>
+                  <option value="local-services">Local Services</option>
+                </select>
+              </motion.div>
+
+              {/* Sub-Industry Selection */}
+              {selectedIndustry && (
+                <motion.div variants={fadeInUp}>
+                  <label htmlFor="subIndustry" className="label flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-gray-400" />
+                    Sub-Category (Optional)
+                  </label>
+                  <select
+                    id="subIndustry"
+                    value={selectedSubIndustry}
+                    onChange={(e) => setSelectedSubIndustry(e.target.value)}
+                    className="input"
+                  >
+                    <option value="">Choose a sub-category</option>
+                    {selectedIndustry === 'professional-services' && (
+                      <>
+                        <option>Legal Services</option>
+                        <option>Accounting & Tax</option>
+                        <option>Consulting</option>
+                        <option>Financial Advisory</option>
+                        <option>Real Estate</option>
+                        <option>Insurance</option>
+                        <option>HR Consulting</option>
+                        <option>Business Coaching</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'creative' && (
+                      <>
+                        <option>Graphic Design</option>
+                        <option>Web Design</option>
+                        <option>Photography</option>
+                        <option>Videography</option>
+                        <option>Interior Design</option>
+                        <option>Fashion Design</option>
+                        <option>Illustration</option>
+                        <option>Animation</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'technology' && (
+                      <>
+                        <option>SaaS</option>
+                        <option>Mobile Apps</option>
+                        <option>Software Development</option>
+                        <option>IT Services</option>
+                        <option>Cybersecurity</option>
+                        <option>Cloud Services</option>
+                        <option>AI/ML Solutions</option>
+                        <option>Blockchain</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'health-wellness' && (
+                      <>
+                        <option>Medical Practice</option>
+                        <option>Dental Care</option>
+                        <option>Mental Health</option>
+                        <option>Fitness Training</option>
+                        <option>Nutrition Coaching</option>
+                        <option>Yoga & Meditation</option>
+                        <option>Physical Therapy</option>
+                        <option>Spa & Wellness</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'food-beverage' && (
+                      <>
+                        <option>Restaurant</option>
+                        <option>Cafe</option>
+                        <option>Bakery</option>
+                        <option>Catering</option>
+                        <option>Food Truck</option>
+                        <option>Bar & Lounge</option>
+                        <option>Personal Chef</option>
+                        <option>Meal Prep Service</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'ecommerce' && (
+                      <>
+                        <option>Fashion</option>
+                        <option>Electronics</option>
+                        <option>Home & Garden</option>
+                        <option>Beauty & Cosmetics</option>
+                        <option>Sports & Outdoors</option>
+                        <option>Handmade & Crafts</option>
+                        <option>Jewelry</option>
+                        <option>Books & Media</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'education' && (
+                      <>
+                        <option>Online Courses</option>
+                        <option>Tutoring</option>
+                        <option>Coaching</option>
+                        <option>Language Learning</option>
+                        <option>Skill Training</option>
+                        <option>Test Prep</option>
+                        <option>Music Lessons</option>
+                        <option>Art Classes</option>
+                      </>
+                    )}
+                    {selectedIndustry === 'local-services' && (
+                      <>
+                        <option>Home Repair</option>
+                        <option>Cleaning Services</option>
+                        <option>Landscaping</option>
+                        <option>Plumbing</option>
+                        <option>Electrical</option>
+                        <option>HVAC</option>
+                        <option>Pet Services</option>
+                        <option>Event Planning</option>
+                      </>
+                    )}
+                  </select>
+                  {selectedSubIndustry && (
+                    <p className="text-sm text-primary-600 mt-2 flex items-center gap-1">
+                      <Check className="w-4 h-4" />
+                      {selectedSubIndustry} selected
+                    </p>
+                  )}
+                </motion.div>
+              )}
+
+              {/* Industry Info */}
+              {selectedIndustry && (
+                <motion.div 
+                  variants={fadeInUp}
+                  className="p-4 bg-primary-50 border border-primary-200 rounded-lg"
+                >
+                  <p className="text-sm text-primary-700">
+                    <strong>Design optimized for:</strong> {selectedIndustry.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                  </p>
+                  <p className="text-sm text-primary-600 mt-1">
+                    ✨ We'll auto-select colors, layouts, and animations specific to your industry
+                  </p>
+                </motion.div>
+              )}
 
               {/* Business Name */}
               <motion.div variants={fadeInUp}>

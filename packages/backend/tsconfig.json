@@ -25,6 +25,9 @@
       "@middleware/*": ["src/middleware/*"],
       "@utils/*": ["src/utils/*"],
       "@lib/*": ["src/lib/*"],
+      "@components/*": ["src/components/*"],
+      "@config/*": ["src/config/*"],
+      "@prompts/*": ["src/prompts/*"],
       "@shared/*": ["../shared/*"]
     }
   },

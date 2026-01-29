@@ -55,6 +55,7 @@ export interface GenerateSiteRequest {
   socialLinks?: SocialLinks;
   sectionVisibility?: SectionVisibility;
   templateId?: string; // Optional: User can choose template
+  useEnhancedTemplate?: boolean; // Optional: enable enhanced (GSAP) templates
 }
 
 /**

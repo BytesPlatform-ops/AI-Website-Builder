@@ -144,14 +144,8 @@ export class SiteService {
               accent: extractedColors.accent,
             }
           : undefined,
-        // Enable CodeGrid-style premium templates with GSAP animations
-        useEnhancedTemplate: true,
-        // Map templateId to enhanced template type
-        templateType: templateId === 'minimal-portfolio' ? 'portfolio' 
-          : templateId === 'modern-business' ? 'business'
-          : templateId === 'startup-bold' ? 'startup'
-          : templateId === 'premium-gsap' ? 'startup' // Premium uses auto-detection based on industry
-          : undefined,
+        // Use premium templates by default (stable, no GSAP dependency)
+        useEnhancedTemplate: data.useEnhancedTemplate === true
       });
 
       logger.debug('Static website generated', {

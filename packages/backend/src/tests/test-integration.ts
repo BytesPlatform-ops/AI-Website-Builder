@@ -36,8 +36,6 @@ async function testEnhancedIntegration() {
   try {
     console.log('📋 Test Configuration:');
     console.log(`   Business: ${testData.businessName}`);
-    console.log(`   Type: ${testData.businessType}`);
-    console.log(`   Style: ${testData.style}`);
     console.log('');
 
     console.log('🚀 Generating site with ENHANCED templates...');
@@ -45,8 +43,7 @@ async function testEnhancedIntegration() {
 
     const result = await siteGeneratorService.generateSite({
       ...testData,
-      useEnhancedTemplate: true,  // This should now be passed from site.service.ts
-      templateType: 'startup'
+      useEnhancedTemplate: true  // Use industry-based enhanced templates
     });
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);

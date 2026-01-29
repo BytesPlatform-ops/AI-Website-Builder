@@ -12,6 +12,8 @@ export * from './premium-template.service';
 export * from './enhanced-template.service';
 export * from './stock-image.service';
 export * from './ai-content.service';
+export * from './variation-generation.service';
+export * from './section-regeneration.service';
 
 // TODO: Export additional services as they are created
 // export * from './user.service';

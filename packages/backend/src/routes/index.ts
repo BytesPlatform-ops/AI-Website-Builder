@@ -5,6 +5,7 @@
 
 import { Router } from 'express';
 import siteRoutes from './site.routes';
+import variationRoutes from './variation.routes';
 
 const router = Router();
 
@@ -15,6 +16,7 @@ const router = Router();
  * ├── /auth              - Authentication & authorization
  * ├── /site              - Site generation & management ✅
  * ├── /site/:id/pages    - Page management
+ * ├── /variations        - Site variations & section regeneration ✅
  * ├── /ai                - AI services (content, code generation)
  * ├── /uploads           - File uploads & asset management
  * └── /deployments       - Deployment history & management
@@ -22,6 +24,7 @@ const router = Router();
 
 // Register routes
 router.use('/site', siteRoutes);
+router.use('/variations', variationRoutes);
 
 // TODO: Import and register additional route modules as they are created
 // import authRoutes from './auth.routes';

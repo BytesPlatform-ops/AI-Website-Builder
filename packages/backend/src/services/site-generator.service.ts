@@ -6,7 +6,7 @@ import { AppError } from '@utils/error.utils';
 import { logger } from '@utils/logger.utils';
 import { industryAnalyzerService, IndustryAnalysis } from './industry-analyzer.service';
 import { premiumTemplateService, SectionData } from './premium-template.service';
-import { enhancedTemplateService, EnhancedSectionData, detectTemplateType, TemplateType } from './enhanced-template.service';
+import { enhancedTemplateService, EnhancedSectionData } from './enhanced-template.service';
 import { stockImageService, StockImage } from './stock-image.service';
 import { aiWebsiteContentService, GeneratedContent } from './ai-content.service';
 
@@ -53,7 +53,6 @@ export interface SiteGeneratorInput {
   };
   usePremiumGeneration?: boolean;  // Flag to use new AI-powered generation
   useEnhancedTemplate?: boolean;   // Flag to use CodeGrid-style enhanced templates
-  templateType?: TemplateType;     // Optional: 'portfolio' | 'business' | 'startup'
 }
 
 export interface GeneratedSite {
@@ -107,8 +106,7 @@ class SiteGeneratorService {
       templateId: input.templateId,
       folderName,
       usePremiumGeneration: input.usePremiumGeneration ?? true,
-      useEnhancedTemplate: input.useEnhancedTemplate ?? false,
-      templateType: input.templateType,
+      useEnhancedTemplate: input.useEnhancedTemplate ?? false
     });
 
     try {
@@ -375,8 +373,7 @@ class SiteGeneratorService {
     
     logger.info('Starting enhanced site generation with GSAP animations', {
       businessName: input.businessName,
-      servicesCount: services.length,
-      templateType: input.templateType,
+      servicesCount: services.length
     });
 
     // Step 1: Analyze the business
@@ -386,12 +383,8 @@ class SiteGeneratorService {
       services
     );
 
-    // Detect or use provided template type
-    const templateType = input.templateType || detectTemplateType(analysis);
-
-    logger.info('Enhanced template type determined', {
+    logger.info('Enhanced template generation initiated', {
       industry: analysis.profile.industry,
-      templateType,
     });
 
     // Step 2: Override with user colors if provided
@@ -449,7 +442,6 @@ class SiteGeneratorService {
         hours: input.contactInfo.hours,
       },
       logoUrl: input.logoFilePath ? `assets/images/logo${path.extname(input.logoFilePath)}` : undefined,
-      templateType,
       socialLinks: input.socialLinks,
       aiContent,
       images: {
@@ -478,7 +470,8 @@ class SiteGeneratorService {
     };
 
     // Step 5: Generate enhanced website
-    const { html, css, js } = enhancedTemplateService.generateWebsite(enhancedData, analysis);
+    const result = await enhancedTemplateService.generateWebsite(enhancedData, analysis);
+    const { html, css, js } = result;
 
     // Write HTML file
     const htmlPath = path.join(folderPath, 'index.html');
@@ -488,9 +481,9 @@ class SiteGeneratorService {
 
     // Write CSS file
     const cssPath = path.join(folderPath, 'styles.css');
-    await fs.writeFile(cssPath, css, 'utf-8');
+    await fs.writeFile(cssPath, css || '', 'utf-8');
     files.push('styles.css');
-    logger.debug('Generated enhanced styles.css', { size: css.length });
+    logger.debug('Generated enhanced styles.css', { size: (css || '').length });
 
     // Write JS file
     const jsPath = path.join(folderPath, 'script.js');
@@ -545,7 +538,6 @@ class SiteGeneratorService {
       businessName: input.businessName,
       industry: analysis.profile.industry,
       subCategory: analysis.profile.subCategory,
-      templateType,
       designTokens: analysis.designTokens,
       sections: ['hero', 'services', 'about', 'testimonials', 'contact'],
       generatedAt: new Date().toISOString(),
@@ -555,7 +547,6 @@ class SiteGeneratorService {
     files.push('site-meta.json');
 
     logger.info('Enhanced site generation completed', {
-      templateType,
       filesCount: files.length,
     });
 
